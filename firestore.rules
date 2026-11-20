@@ -1,0 +1,46 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isMember(orgId) {
+      return signedIn() && exists(/databases/$(database)/documents/organizations/$(orgId)/members/$(request.auth.uid));
+    }
+
+    function isOwner(orgId) {
+      return isMember(orgId)
+        && get(/databases/$(database)/documents/organizations/$(orgId)/members/$(request.auth.uid)).data.role == 'owner';
+    }
+
+    match /users/{userId} {
+      allow read, update: if signedIn() && request.auth.uid == userId;
+      allow create: if signedIn() && request.auth.uid == userId;
+      allow delete: if false;
+    }
+
+    match /organizations/{orgId} {
+      allow create: if signedIn() && request.resource.data.ownerId == request.auth.uid;
+      allow read: if isMember(orgId);
+      allow update: if isOwner(orgId);
+      allow delete: if false;
+
+      match /members/{memberId} {
+        allow read: if isMember(orgId);
+        allow create: if signedIn() && request.auth.uid == memberId
+          && getAfter(/databases/$(database)/documents/organizations/$(orgId)).data.ownerId == request.auth.uid
+          && request.resource.data.role == 'owner';
+        allow update, delete: if isOwner(orgId) && memberId != request.auth.uid;
+      }
+
+      match /properties/{propertyId} {
+        allow read: if isMember(orgId);
+        allow create, update: if isMember(orgId)
+          && request.resource.data.organizationId == orgId
+          && request.resource.data.keys().hasAll(['name', 'type', 'address', 'unitsCount', 'status', 'createdAt', 'createdBy']);
+        allow delete: if isOwner(orgId);
+      }
+    }
+  }
+}
