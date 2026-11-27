@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
-import { Menu, X, ArrowRight, User, Building, LogIn, ChevronDown } from 'lucide-react';
+import { Menu, X, ArrowRight, User, Building, LogIn, ChevronDown, Play } from 'lucide-react';
 import Brand from '../Brand';
 import { useAuth } from '../../context/AuthContext';
 
 export default function PublicNavbar() {
   const [mobileMenu, setMobileMenu] = useState(false);
-  const { user, role, logout } = useAuth();
+  const { user, role, logout, isDemo, enableDemo } = useAuth();
   const navigate = useNavigate();
 
   const navLinks = [
@@ -46,7 +46,7 @@ export default function PublicNavbar() {
           {user ? (
             <div className="flex items-center gap-3">
               <Link
-                to="/app"
+                to={isDemo ? '/demo' : '/app'}
                 className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#0b2e33] text-white text-sm font-bold shadow-sm hover:bg-[#15464c] transition"
               >
                 <Building size={16} /> Open Dashboard
@@ -55,6 +55,12 @@ export default function PublicNavbar() {
             </div>
           ) : (
             <>
+              <button
+                onClick={enableDemo}
+                className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#0b2e33] text-white text-sm font-bold shadow-sm hover:bg-[#174b51] transition"
+              >
+                <Play size={15} /> Try Demo
+              </button>
               <Link
                 to="/login"
                 className="px-4 py-2.5 rounded-xl text-sm font-bold text-[#234d52] hover:bg-[#f3f8f8] transition"
@@ -63,7 +69,7 @@ export default function PublicNavbar() {
               </Link>
               <Link
                 to="/signup"
-                className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#0b2e33] text-white text-sm font-bold shadow-sm hover:bg-[#174b51] transition"
+                className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-emerald-600 text-white text-sm font-bold shadow-sm hover:bg-emerald-700 transition"
               >
                 Get Started <ArrowRight size={15} />
               </Link>
@@ -97,7 +103,7 @@ export default function PublicNavbar() {
           <div className="pt-3 border-t border-[#edf2f2] flex flex-col gap-2">
             {user ? (
               <Link
-                to="/app"
+                to={isDemo ? '/demo' : '/app'}
                 onClick={() => setMobileMenu(false)}
                 className="w-full text-center py-3 rounded-xl bg-[#0b2e33] text-white font-bold text-sm"
               >
@@ -105,6 +111,12 @@ export default function PublicNavbar() {
               </Link>
             ) : (
               <>
+                <button
+                  onClick={() => { enableDemo(); setMobileMenu(false); }}
+                  className="w-full text-center py-2.5 rounded-xl bg-[#0b2e33] text-white font-bold text-sm"
+                >
+                  Try Demo
+                </button>
                 <Link
                   to="/login"
                   onClick={() => setMobileMenu(false)}
@@ -115,7 +127,7 @@ export default function PublicNavbar() {
                 <Link
                   to="/signup"
                   onClick={() => setMobileMenu(false)}
-                  className="w-full text-center py-2.5 rounded-xl bg-[#0b2e33] text-white font-bold text-sm"
+                  className="w-full text-center py-2.5 rounded-xl bg-emerald-600 text-white font-bold text-sm"
                 >
                   Get Started
                 </Link>

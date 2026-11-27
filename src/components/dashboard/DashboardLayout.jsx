@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard,
@@ -19,13 +19,15 @@ import {
   ArrowRight,
   CheckCircle,
   UserPlus,
+  FlaskConical,
+  AlertTriangle,
 } from 'lucide-react';
 import Brand from '../Brand';
 import { useAuth } from '../../context/AuthContext';
 import { useFirebaseApi } from '../../api/client';
 
 export default function DashboardLayout() {
-  const { user, organization, role, switchRole, logout, unreadNotifications } = useAuth();
+  const { user, organization, role, switchRole, logout, unreadNotifications, isDemo } = useAuth();
   const fb = useFirebaseApi();
   const location = useLocation();
   const navigate = useNavigate();
@@ -34,8 +36,10 @@ export default function DashboardLayout() {
   const [roleMenuOpen, setRoleMenuOpen] = useState(false);
   const [notifDrawerOpen, setNotifDrawerOpen] = useState(false);
   const [notifications, setNotifications] = useState([]);
+  const [demoNoticeDismissed, setDemoNoticeDismissed] = useState(false);
 
   const loadNotifications = async () => {
+    if (isDemo) return;
     try {
       const notifs = await fb.getNotifications();
       setNotifications(notifs || []);
@@ -46,6 +50,7 @@ export default function DashboardLayout() {
   };
 
   const handleMarkAllRead = async () => {
+    if (isDemo) return;
     try {
       await fb.markAllNotificationsRead();
       setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
@@ -64,43 +69,53 @@ export default function DashboardLayout() {
     }
   };
 
-  // Nav items configured per role
+  // Nav items - only Owner role
   const navItems = [
-    { label: 'Overview', to: '/app', icon: LayoutDashboard },
-    { label: 'Properties & Units', to: '/app/properties', icon: Building2 },
-    { label: 'Tenants', to: '/app/tenants', icon: Users },
-    { label: 'Rent & Payments', to: '/app/finance', icon: CreditCard },
-    { label: 'Maintenance', to: '/app/maintenance', icon: Wrench },
-    { label: 'Marketplace Listings', to: '/app/marketplace-management', icon: Globe },
-    { label: 'Reports & Analytics', to: '/app/reports', icon: BarChart3 },
-    ...(role === 'owner' ? [{ label: 'Team & Invites', to: '/app/team', icon: UserPlus }] : []),
-    ...(user?.roles?.includes('superadmin') || role === 'superadmin'
-      ? [{ label: 'Super Admin', to: '/app/admin', icon: ShieldAlert }]
-      : []),
-    { label: 'Settings', to: '/app/settings', icon: Settings },
+    { label: 'Overview', to: isDemo ? '/demo' : '/app', icon: LayoutDashboard },
+    { label: 'Properties & Units', to: isDemo ? '/demo/properties' : '/app/properties', icon: Building2 },
+    { label: 'Tenants', to: isDemo ? '/demo/tenants' : '/app/tenants', icon: Users },
+    { label: 'Rent & Payments', to: isDemo ? '/demo/finance' : '/app/finance', icon: CreditCard },
+    { label: 'Maintenance', to: isDemo ? '/demo/maintenance' : '/app/maintenance', icon: Wrench },
+    { label: 'Marketplace Listings', to: isDemo ? '/demo/marketplace-management' : '/app/marketplace-management', icon: Globe },
+    { label: 'Reports & Analytics', to: isDemo ? '/demo/reports' : '/app/reports', icon: BarChart3 },
+    { label: 'Team & Invites', to: isDemo ? '/demo/team' : '/app/team', icon: UserPlus },
+    { label: 'Settings', to: isDemo ? '/demo/settings' : '/app/settings', icon: Settings },
   ];
-
-  const roleColors = {
-    owner: 'bg-emerald-50 text-emerald-800 border-emerald-200',
-    manager: 'bg-blue-50 text-blue-800 border-blue-200',
-    agent: 'bg-purple-50 text-purple-800 border-purple-200',
-    tenant: 'bg-amber-50 text-amber-800 border-amber-200',
-    staff: 'bg-orange-50 text-orange-800 border-orange-200',
-    superadmin: 'bg-red-50 text-red-800 border-red-200',
-  };
 
   return (
     <div className="min-h-screen bg-[#f5f8f8] flex text-[#18393d]">
+      {/* Demo Mode Notice Banner */}
+      {isDemo && !demoNoticeDismissed && (
+        <div className="fixed top-0 left-0 right-0 z-50 bg-amber-50 border-b border-amber-200 px-4 py-2">
+          <div className="max-w-7xl mx-auto flex items-center justify-between gap-4">
+            <div className="flex items-center gap-2 text-sm text-amber-800">
+              <FlaskConical size={16} />
+              <span className="font-medium">Demo Mode</span>
+              <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 text-xs font-bold">READ ONLY</span>
+              <span>— Viewing sample data. Changes won't be saved.</span>
+            </div>
+            <button
+              onClick={() => setDemoNoticeDismissed(true)}
+              className="p-1 text-amber-600 hover:bg-amber-100 rounded"
+              aria-label="Dismiss demo notice"
+            >
+              <X size={16} />
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Sidebar Desktop */}
       <aside
         className={`fixed inset-y-0 left-0 z-40 w-64 bg-white border-r border-[#e2edee] flex flex-col justify-between transition-transform lg:translate-x-0 ${
           sidebarOpen ? 'translate-x-0' : '-translate-x-full'
-        }`}
+        } ${isDemo ? 'pt-12' : ''}`}
+        style={{ top: isDemo && !demoNoticeDismissed ? '44px' : 0 }}
       >
         <div className="p-5 flex flex-col h-full">
           {/* Logo & Close */}
           <div className="flex items-center justify-between pb-5 border-b border-[#edf3f3]">
-            <Brand to="/app" />
+            <Brand to={isDemo ? '/demo' : '/app'} />
             <button
               onClick={() => setSidebarOpen(false)}
               className="lg:hidden p-1.5 text-[#547579] rounded-lg hover:bg-[#f3f8f8]"
@@ -117,6 +132,9 @@ export default function DashboardLayout() {
             </div>
             <div className="text-[10px] text-[#81a1a4] truncate">
               {organization?.city || 'Karachi, Pakistan'}
+              {isDemo && <span className="ml-1.5 inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] bg-amber-100 text-amber-700 font-bold">
+                <FlaskConical size={8} /> DEMO
+              </span>}
             </div>
           </div>
 
@@ -126,7 +144,7 @@ export default function DashboardLayout() {
               <NavLink
                 key={to}
                 to={to}
-                end={to === '/app'}
+                end={to === (isDemo ? '/demo' : '/app')}
                 onClick={() => setSidebarOpen(false)}
                 className={({ isActive }) =>
                   `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all ${
@@ -166,6 +184,14 @@ export default function DashboardLayout() {
                 <LogOut size={16} />
               </button>
             </div>
+            
+            {/* Demo mode indicator */}
+            {isDemo && (
+              <div className="p-2 rounded-xl bg-amber-50 border border-amber-100 text-center">
+                <p className="text-[10px] font-bold text-amber-700 uppercase tracking-wider">DEMO MODE</p>
+                <p className="text-[10px] text-amber-600 mt-0.5">Sample data • Read-only</p>
+              </div>
+            )}
           </div>
         </div>
       </aside>
@@ -173,7 +199,7 @@ export default function DashboardLayout() {
       {/* Main Content Area */}
       <div className="flex-1 lg:pl-64 flex flex-col min-w-0">
         {/* Topbar */}
-        <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-[#e2edee] h-16 px-4 sm:px-6 flex items-center justify-between gap-4">
+        <header className={`sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-[#e2edee] h-16 px-4 sm:px-6 flex items-center justify-between gap-4 ${isDemo && !demoNoticeDismissed ? 'lg:top-[44px]' : ''}`}>
           <div className="flex items-center gap-3">
             <button
               onClick={() => setSidebarOpen(true)}
@@ -193,53 +219,22 @@ export default function DashboardLayout() {
           </div>
 
           <div className="flex items-center gap-3">
-            {/* Interactive Role Switcher Pill */}
-            <div className="relative">
-              <button
-                onClick={() => setRoleMenuOpen(!roleMenuOpen)}
-                className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-bold transition shadow-sm ${
-                  roleColors[role] || 'bg-gray-50 text-gray-800 border-gray-200'
-                }`}
-              >
-                <span>Role: <b>{role?.toUpperCase()}</b></span>
-                <ChevronDown size={14} />
-              </button>
-
-              {roleMenuOpen && (
-                <div className="absolute right-0 mt-2 w-52 bg-white rounded-2xl border border-[#e2edee] shadow-xl p-2 z-50 space-y-1">
-                  <div className="px-2.5 py-1 text-[10px] font-bold text-[#719295] uppercase tracking-wider">
-                    Switch Active Role
-                  </div>
-                  {[
-                    { id: 'owner', label: '👑 Owner / Landlord' },
-                    { id: 'manager', label: '🏢 Property Manager' },
-                    { id: 'agent', label: '💼 Real Estate Agent' },
-                    { id: 'tenant', label: '🏠 Tenant Portal' },
-                    { id: 'staff', label: '🔧 Maintenance Staff' },
-                    { id: 'superadmin', label: '⚡ Super Admin' },
-                  ].map((r) => (
-                    <button
-                      key={r.id}
-                      onClick={() => handleRoleSwitch(r.id)}
-                      className={`w-full text-left px-3 py-2 rounded-xl text-xs font-semibold transition ${
-                        role === r.id ? 'bg-[#0b2e33] text-white' : 'text-[#4c7074] hover:bg-[#f4f8f8]'
-                      }`}
-                    >
-                      {r.label}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
+            {/* Demo Mode Badge in Topbar */}
+            {isDemo && (
+              <div className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-amber-50 border border-amber-100 text-amber-700 text-xs font-bold">
+                <FlaskConical size={12} /> Demo Mode
+              </div>
+            )}
 
             {/* Notifications Button */}
             <button
               onClick={loadNotifications}
-              className="relative p-2 rounded-xl border border-[#e2edee] text-[#52767a] hover:bg-[#f4f8f8] transition"
+              disabled={isDemo}
+              className="relative p-2 rounded-xl border border-[#e2edee] text-[#52767a] hover:bg-[#f4f8f8] transition disabled:opacity-50 disabled:cursor-not-allowed"
               aria-label="Notifications"
             >
               <Bell size={17} />
-              {unreadNotifications > 0 && (
+              {unreadNotifications > 0 && !isDemo && (
                 <span className="absolute -top-1 -right-1 size-4 rounded-full bg-red-500 text-white text-[9px] font-bold flex items-center justify-center">
                   {unreadNotifications}
                 </span>
@@ -267,7 +262,12 @@ export default function DashboardLayout() {
               </div>
 
               <div className="mt-4 space-y-3 overflow-y-auto max-h-[75vh]">
-                {notifications.length > 0 ? (
+                {isDemo ? (
+                  <div className="text-center py-10 text-xs text-[#719295]">
+                    <AlertTriangle size={32} className="mx-auto text-amber-400 mb-2" />
+                    <p>Notifications unavailable in demo mode</p>
+                  </div>
+                ) : notifications.length > 0 ? (
                   notifications.map((n) => (
                     <div
                       key={n.id || n._id}
@@ -288,12 +288,14 @@ export default function DashboardLayout() {
               </div>
             </div>
 
-            <button
-              onClick={handleMarkAllRead}
-              className="w-full py-2.5 rounded-xl border border-[#dce7e8] text-xs font-bold text-[#355f64] hover:bg-[#f4f8f8]"
-            >
-              Mark All as Read
-            </button>
+            {!isDemo && (
+              <button
+                onClick={handleMarkAllRead}
+                className="w-full py-2.5 rounded-xl border border-[#dce7e8] text-xs font-bold text-[#355f64] hover:bg-[#f4f8f8]"
+              >
+                Mark All as Read
+              </button>
+            )}
           </div>
         </div>
       )}

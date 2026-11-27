@@ -20,13 +20,37 @@ import {
 
 const AuthContext = createContext(null);
 
+// Demo user data - shown when in demo mode
+const DEMO_USER = {
+  uid: 'demo-user-id',
+  name: 'Ahmed Khan',
+  email: 'demo@estavo.com',
+  phone: '+92 300 1234567',
+  companyName: 'Khan Properties',
+  avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80',
+  role: 'owner',
+  currentRole: 'owner',
+  roles: ['owner'],
+  purposes: ['Property Owner / Landlord'],
+};
+
+const DEMO_ORG = {
+  id: 'demo-org-id',
+  name: "Ahmed Khan's Portfolio",
+  ownerName: 'Ahmed Khan',
+  city: 'Karachi',
+  country: 'Pakistan',
+  createdAt: new Date().toISOString(),
+};
+
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(null);         // Firebase Auth user
-  const [profile, setProfile] = useState(null);   // Firestore user profile
+  const [user, setUser] = useState(null);
+  const [profile, setProfile] = useState(null);
   const [organization, setOrganization] = useState(null);
   const [role, setRole] = useState('owner');
   const [loading, setLoading] = useState(true);
   const [unreadNotifications, setUnreadNotifications] = useState(0);
+  const [isDemo, setIsDemo] = useState(false);
 
   // Listen to Firebase auth state changes
   useEffect(() => {
@@ -44,7 +68,7 @@ export function AuthProvider({ children }) {
         const prof = await getUserProfile(firebaseUser.uid);
         if (prof) {
           setProfile(prof);
-          setRole(prof.currentRole || prof.role || 'owner');
+          setRole('owner');
           if (prof.organizationId) {
             const org = await getOrganization(prof.organizationId);
             setOrganization(org);
@@ -61,12 +85,32 @@ export function AuthProvider({ children }) {
 
   // Listen to unread notifications in real-time
   useEffect(() => {
-    if (!organization?.id) return;
+    if (!organization?.id || isDemo) return;
     const unsub = listenToNotifications(organization.id, (notifs) => {
       setUnreadNotifications(notifs.length);
     });
     return () => unsub();
-  }, [organization?.id]);
+  }, [organization?.id, isDemo]);
+
+  // Enable demo mode
+  const enableDemo = () => {
+    setIsDemo(true);
+    setUser({ uid: DEMO_USER.uid, email: DEMO_USER.email });
+    setProfile(DEMO_USER);
+    setOrganization(DEMO_ORG);
+    setRole('owner');
+    setLoading(false);
+  };
+
+  // Disable demo mode
+  const disableDemo = () => {
+    setIsDemo(false);
+    setUser(null);
+    setProfile(null);
+    setOrganization(null);
+    setRole('owner');
+    setLoading(false);
+  };
 
   // ─── LOGIN ─────────────────────────────────────────────────────────────────
   const login = async (email, password) => {
@@ -74,12 +118,11 @@ export function AuthProvider({ children }) {
     const prof = await getUserProfile(firebaseUser.uid);
     if (!prof) throw new Error('User profile not found. Please sign up first.');
     setProfile(prof);
-    setRole(prof.currentRole || prof.role || 'owner');
+    setRole('owner');
     if (prof.organizationId) {
       const org = await getOrganization(prof.organizationId);
       setOrganization(org);
     }
-    // Check if there are pending invitations for this email
     const pendingInvites = await getPendingInvitationsByEmail(email);
     return { user: prof, pendingInvites };
   };
@@ -89,7 +132,6 @@ export function AuthProvider({ children }) {
     const firebaseUser = await firebaseSignInWithGoogle();
     let prof = await getUserProfile(firebaseUser.uid);
     if (!prof) {
-      // Auto-create profile for new Google users
       const profileData = {
         name: firebaseUser.displayName || '',
         email: firebaseUser.email,
@@ -108,7 +150,7 @@ export function AuthProvider({ children }) {
       prof = await getUserProfile(firebaseUser.uid);
     }
     setProfile(prof);
-    setRole(prof.currentRole || prof.role || 'owner');
+    setRole('owner');
     if (prof.organizationId) {
       const org = await getOrganization(prof.organizationId);
       setOrganization(org);
@@ -120,36 +162,27 @@ export function AuthProvider({ children }) {
   const register = async (formData) => {
     const { email, password, name, phone, companyName, purposes } = formData;
 
-    // 1. Create Firebase Auth user
     const firebaseUser = await firebaseSignUp(email, password, name);
 
-    // 2. Map purposes to primary role
-    const primaryRole = mapPurposeToRole(purposes?.[0]);
-
-    // 3. Create user profile in Firestore
     const profileData = {
       name,
       email,
       phone: phone || '',
       companyName: companyName || '',
       purposes: purposes || ['Property Owner / Landlord'],
-      role: primaryRole,
-      currentRole: primaryRole,
-      roles: [...new Set([primaryRole, ...purposes.map(mapPurposeToRole)])],
+      role: 'owner',
+      currentRole: 'owner',
+      roles: ['owner'],
     };
     await createUserProfile(firebaseUser.uid, profileData);
 
-    // 4. Create organization (if owner/manager)
     let orgId = null;
-    if (['owner', 'manager', 'agent'].includes(primaryRole)) {
-      orgId = await createOrganization(firebaseUser.uid, {
-        name: companyName || `${name}'s Portfolio`,
-        ownerName: name,
-      });
-      await updateUserProfile(firebaseUser.uid, { organizationId: orgId });
-    }
+    orgId = await createOrganization(firebaseUser.uid, {
+      name: companyName || `${name}'s Portfolio`,
+      ownerName: name,
+    });
+    await updateUserProfile(firebaseUser.uid, { organizationId: orgId });
 
-    // 5. Check if invited to an existing org
     const pendingInvites = await getPendingInvitationsByEmail(email);
     if (pendingInvites.length > 0) {
       const invite = pendingInvites[0];
@@ -159,7 +192,7 @@ export function AuthProvider({ children }) {
 
     const prof = await getUserProfile(firebaseUser.uid);
     setProfile(prof);
-    setRole(prof.currentRole || primaryRole);
+    setRole('owner');
 
     if (orgId) {
       const org = await getOrganization(orgId);
@@ -169,18 +202,9 @@ export function AuthProvider({ children }) {
     return { user: prof };
   };
 
-  // ─── SWITCH ROLE ───────────────────────────────────────────────────────────
-  const switchRole = async (targetRole) => {
-    if (!user) throw new Error('Not authenticated');
-    await updateUserProfile(user.uid, { currentRole: targetRole });
-    setRole(targetRole);
-    setProfile(prev => ({ ...prev, currentRole: targetRole }));
-    return { role: targetRole };
-  };
-
   // ─── UPDATE PROFILE ────────────────────────────────────────────────────────
   const updateProfile = async (data) => {
-    if (!user) throw new Error('Not authenticated');
+    if (!user || isDemo) throw new Error('Not authenticated');
     await updateUserProfile(user.uid, data);
     setProfile(prev => ({ ...prev, ...data }));
   };
@@ -192,6 +216,11 @@ export function AuthProvider({ children }) {
 
   // ─── LOGOUT ────────────────────────────────────────────────────────────────
   const logout = async () => {
+    if (isDemo) {
+      disableDemo();
+      window.location.href = '/';
+      return;
+    }
     await firebaseSignOut();
     setUser(null);
     setProfile(null);
@@ -201,12 +230,12 @@ export function AuthProvider({ children }) {
 
   // ─── REFRESH ───────────────────────────────────────────────────────────────
   const refreshUser = async () => {
-    if (!user) return;
+    if (!user || isDemo) return;
     try {
       const prof = await getUserProfile(user.uid);
       if (prof) {
         setProfile(prof);
-        setRole(prof.currentRole || prof.role || 'owner');
+        setRole('owner');
       }
       if (prof?.organizationId) {
         const org = await getOrganization(prof.organizationId);
@@ -217,8 +246,7 @@ export function AuthProvider({ children }) {
     }
   };
 
-  // ─── HELPERS ───────────────────────────────────────────────────────────────
-  // Build a user object compatible with the existing UI code
+  // Build user object compatible with existing UI code
   const userObj = profile
     ? {
         ...profile,
@@ -237,14 +265,16 @@ export function AuthProvider({ children }) {
         role,
         loading,
         unreadNotifications,
+        isDemo,
         login,
         loginWithGoogle,
         register,
-        switchRole,
         updateProfile,
         forgotPassword,
         logout,
         refreshUser,
+        enableDemo,
+        disableDemo,
       }}
     >
       {children}
@@ -256,16 +286,4 @@ export function useAuth() {
   const context = useContext(AuthContext);
   if (!context) throw new Error('useAuth must be used within an AuthProvider');
   return context;
-}
-
-// ─── HELPER: purpose string → role slug ───────────────────────────────────────
-function mapPurposeToRole(purpose = '') {
-  if (purpose.includes('Owner') || purpose.includes('Landlord')) return 'owner';
-  if (purpose.includes('Manager')) return 'manager';
-  if (purpose.includes('Agent')) return 'agent';
-  if (purpose.includes('Tenant') || purpose.includes('Resident')) return 'tenant';
-  if (purpose.includes('Buyer')) return 'buyer';
-  if (purpose.includes('Seller')) return 'seller';
-  if (purpose.includes('Maintenance') || purpose.includes('Vendor') || purpose.includes('Staff')) return 'staff';
-  return 'owner';
 }

@@ -33,7 +33,7 @@ import SettingsPage from '../pages/dashboard/SettingsPage';
 import InviteMembersPage from '../pages/dashboard/InviteMembersPage';
 
 function ProtectedRoute({ children }) {
-  const { user, loading } = useAuth();
+  const { user, loading, isDemo } = useAuth();
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#f5f8f8]">
@@ -41,7 +41,7 @@ function ProtectedRoute({ children }) {
       </div>
     );
   }
-  if (!user) {
+  if (!user && !isDemo) {
     return <Navigate to="/login" replace />;
   }
   return children;
@@ -67,6 +67,28 @@ export default function App() {
         {/* Auth */}
         <Route path="/login" element={<LoginPage />} />
         <Route path="/signup" element={<SignupPage />} />
+
+        {/* Demo - Public access to dashboard with sample data */}
+        <Route
+          path="/demo"
+          element={
+            <ProtectedRoute>
+              <DashboardLayout />
+            </ProtectedRoute>
+          }
+        >
+          <Route index element={<OverviewPage />} />
+          <Route path="properties" element={<PropertiesPage />} />
+          <Route path="properties/:id" element={<PropertyDetailPage />} />
+          <Route path="tenants" element={<TenantsPage />} />
+          <Route path="finance" element={<FinancePage />} />
+          <Route path="maintenance" element={<MaintenancePage />} />
+          <Route path="marketplace-management" element={<MarketplaceManagementPage />} />
+          <Route path="reports" element={<ReportsPage />} />
+          <Route path="admin" element={<AdminPage />} />
+          <Route path="settings" element={<SettingsPage />} />
+          <Route path="team" element={<InviteMembersPage />} />
+        </Route>
 
         {/* Authenticated Dashboard */}
         <Route
