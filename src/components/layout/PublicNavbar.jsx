@@ -1,141 +1,65 @@
-import React, { useState } from 'react';
-import { Link, NavLink, useNavigate } from 'react-router-dom';
-import { Menu, X, ArrowRight, User, Building, LogIn, ChevronDown, Play } from 'lucide-react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
+import { Link, NavLink } from 'react-router-dom';
+import { ArrowRight, Menu, X } from 'lucide-react';
+import { gsap } from 'gsap';
 import Brand from '../Brand';
 import { useAuth } from '../../context/AuthContext';
+import './PublicNavbar.scss';
+
+const links = [
+  { label: 'Home', to: '/' },
+  { label: 'Agents', to: '/agents' },
+  { label: 'About', to: '/about' },
+  { label: 'Contact', to: '/contact' },
+  { label: 'Help', to: '/help' },
+];
 
 export default function PublicNavbar() {
-  const [mobileMenu, setMobileMenu] = useState(false);
-  const { user, role, logout, isDemo, enableDemo } = useAuth();
-  const navigate = useNavigate();
+  const [open, setOpen] = useState(false);
+  const overlayRef = useRef(null);
+  const drawerRef = useRef(null);
+  const { user, role, isDemo } = useAuth();
 
-  const navLinks = [
-    { label: 'Home', to: '/' },
-    { label: 'Marketplace', to: '/buy' },
-    { label: 'Sell Property', to: '/sell' },
-    { label: 'About', to: '/about' },
-  ];
+  useLayoutEffect(() => {
+    if (!open) return undefined;
+    document.body.style.overflow = 'hidden';
+    const context = gsap.context(() => {
+      gsap.fromTo(overlayRef.current, { opacity: 0 }, { opacity: 1, duration: 0.2, ease: 'power1.out' });
+      gsap.fromTo(drawerRef.current, { xPercent: 100 }, { xPercent: 0, duration: 0.34, ease: 'power3.out' });
+      gsap.fromTo('.mobile-drawer__item', { x: 14, opacity: 0 }, { x: 0, opacity: 1, duration: 0.24, stagger: 0.035, delay: 0.12, ease: 'power2.out' });
+    }, drawerRef);
+    const onKeyDown = (event) => { if (event.key === 'Escape') closeDrawer(); };
+    window.addEventListener('keydown', onKeyDown);
+    return () => { document.body.style.overflow = ''; window.removeEventListener('keydown', onKeyDown); context.revert(); };
+  }, [open]);
 
-  return (
-    <header className="sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b border-[#e5eded]">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between">
+  const closeDrawer = () => {
+    if (!drawerRef.current) { setOpen(false); return; }
+    gsap.to(drawerRef.current, { xPercent: 100, duration: 0.22, ease: 'power2.in', onComplete: () => setOpen(false) });
+    gsap.to(overlayRef.current, { opacity: 0, duration: 0.2 });
+  };
+
+  return <>
+    <header className="public-header">
+      <div className="public-header__inner">
         <Brand />
-
-        {/* Desktop Nav */}
-        <nav className="hidden lg:flex items-center gap-1">
-          {navLinks.map(({ label, to }) => (
-            <NavLink
-              key={to}
-              to={to}
-              end={to === '/'}
-              className={({ isActive }) =>
-                `px-3 py-2 rounded-lg text-sm font-medium transition-all ${
-                  isActive
-                    ? 'text-[#0b2e33] font-semibold bg-[#eaf4f4]'
-                    : 'text-[#587377] hover:text-[#0b2e33] hover:bg-[#f3f8f8]'
-                }`
-              }
-            >
-              {label}
-            </NavLink>
-          ))}
+        <nav className="public-header__nav" aria-label="Main navigation">
+          {links.map(({label,to}) => <NavLink key={to} to={to} end={to === '/'} className={({isActive}) => `public-header__link${isActive?' is-active':''}`}>{label}</NavLink>)}
         </nav>
-
-        {/* Action Buttons */}
-        <div className="hidden sm:flex items-center gap-3">
-          {user ? (
-            <div className="flex items-center gap-3">
-              <Link
-                to={isDemo ? '/demo' : '/app'}
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#0b2e33] text-white text-sm font-bold shadow-sm hover:bg-[#15464c] transition"
-              >
-                <Building size={16} /> Open Dashboard
-                <span className="text-xs font-normal opacity-75 capitalize">({role})</span>
-              </Link>
-            </div>
-          ) : (
-            <>
-              <button
-                onClick={enableDemo}
-                className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#0b2e33] text-white text-sm font-bold shadow-sm hover:bg-[#174b51] transition"
-              >
-                <Play size={15} /> Try Demo
-              </button>
-              <Link
-                to="/login"
-                className="px-4 py-2.5 rounded-xl text-sm font-bold text-[#234d52] hover:bg-[#f3f8f8] transition"
-              >
-                Sign In
-              </Link>
-              <Link
-                to="/signup"
-                className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-emerald-600 text-white text-sm font-bold shadow-sm hover:bg-emerald-700 transition"
-              >
-                Get Started <ArrowRight size={15} />
-              </Link>
-            </>
-          )}
+        <div className="public-header__actions">
+          {user ? <Link to={isDemo?'/demo':'/app'} className="public-header__primary">Workspace <span className="public-header__role">{role}</span></Link> : <><Link to="/login" className="public-header__signin">Sign in</Link><Link to="/signup" className="public-header__primary">Get started <ArrowRight size={15}/></Link></>}
         </div>
-
-        {/* Mobile menu button */}
-        <button
-          onClick={() => setMobileMenu(!mobileMenu)}
-          className="lg:hidden p-2 rounded-lg border border-[#e5eded] text-[#345b5f]"
-          aria-label="Toggle navigation"
-        >
-          {mobileMenu ? <X size={22} /> : <Menu size={22} />}
-        </button>
+        <button type="button" className="public-header__menu" onClick={() => setOpen(true)} aria-label="Open navigation menu" aria-expanded={open}><Menu size={22}/></button>
       </div>
-
-      {/* Mobile Drawer */}
-      {mobileMenu && (
-        <div className="lg:hidden border-b border-[#e5eded] bg-white px-5 py-4 space-y-2">
-          {navLinks.map(({ label, to }) => (
-            <Link
-              key={to}
-              to={to}
-              onClick={() => setMobileMenu(false)}
-              className="block px-3 py-2.5 rounded-lg text-sm font-medium text-[#49696d] hover:bg-[#f4f8f8]"
-            >
-              {label}
-            </Link>
-          ))}
-          <div className="pt-3 border-t border-[#edf2f2] flex flex-col gap-2">
-            {user ? (
-              <Link
-                to={isDemo ? '/demo' : '/app'}
-                onClick={() => setMobileMenu(false)}
-                className="w-full text-center py-3 rounded-xl bg-[#0b2e33] text-white font-bold text-sm"
-              >
-                Go to Dashboard ({role})
-              </Link>
-            ) : (
-              <>
-                <button
-                  onClick={() => { enableDemo(); setMobileMenu(false); }}
-                  className="w-full text-center py-2.5 rounded-xl bg-[#0b2e33] text-white font-bold text-sm"
-                >
-                  Try Demo
-                </button>
-                <Link
-                  to="/login"
-                  onClick={() => setMobileMenu(false)}
-                  className="w-full text-center py-2.5 rounded-xl border border-[#d8e6e7] font-bold text-sm text-[#234d52]"
-                >
-                  Sign In
-                </Link>
-                <Link
-                  to="/signup"
-                  onClick={() => setMobileMenu(false)}
-                  className="w-full text-center py-2.5 rounded-xl bg-emerald-600 text-white font-bold text-sm"
-                >
-                  Get Started
-                </Link>
-              </>
-            )}
-          </div>
-        </div>
-      )}
     </header>
-  );
+
+    {open && <div ref={overlayRef} className="mobile-drawer__overlay" onMouseDown={(event) => { if(event.target===overlayRef.current) closeDrawer(); }}>
+      <aside ref={drawerRef} className="mobile-drawer" aria-label="Mobile navigation" aria-modal="true" role="dialog">
+        <div className="mobile-drawer__head"><Brand/><button type="button" onClick={closeDrawer} className="mobile-drawer__close" aria-label="Close navigation menu"><X size={21}/></button></div>
+        <p className="mobile-drawer__eyebrow">Explore ESTAVO</p>
+        <nav className="mobile-drawer__links">{links.map(({label,to},index)=><NavLink key={to} to={to} end={to==='/'} onClick={closeDrawer} className={({isActive})=>`mobile-drawer__item${isActive?' is-active':''}`}><span className="mobile-drawer__number">0{index+1}</span>{label}<ArrowRight size={16}/></NavLink>)}</nav>
+        <div className="mobile-drawer__bottom">{user ? <Link to={isDemo?'/demo':'/app'} onClick={closeDrawer} className="public-header__primary">Open workspace <ArrowRight size={16}/></Link> : <><Link to="/login" onClick={closeDrawer} className="mobile-drawer__secondary">Sign in</Link><Link to="/signup" onClick={closeDrawer} className="public-header__primary">Create account <ArrowRight size={16}/></Link></>}<p>Property management, made clearer.</p></div>
+      </aside>
+    </div>}
+  </>;
 }

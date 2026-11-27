@@ -56,14 +56,12 @@ export default function PublicFooter() {
         </div>
 
         <div>
-          <h4 className="font-['Manrope'] text-sm font-bold text-white uppercase tracking-wider mb-4">Marketplace</h4>
+          <h4 className="font-['Manrope'] text-sm font-bold text-white uppercase tracking-wider mb-4">Explore</h4>
           <ul className="space-y-2.5 text-sm">
-            <li><Link to="/buy" className="hover:text-white transition">Buy Properties</Link></li>
-            <li><Link to="/rent" className="hover:text-white transition">Rental Apartments</Link></li>
-            <li><Link to="/commercial" className="hover:text-white transition">Commercial Shops & Offices</Link></li>
-            <li><Link to="/buy?category=Land" className="hover:text-white transition">Plots & Land</Link></li>
-            <li><Link to="/sell" className="hover:text-white transition">List Your Property</Link></li>
-            <li><Link to="/agents" className="hover:text-white transition">Find Verified Agents</Link></li>
+            <li><Link to="/" className="hover:text-white transition">Home</Link></li>
+            <li><Link to="/about" className="hover:text-white transition">What ESTAVO does</Link></li>
+            <li><Link to="/agents" className="hover:text-white transition">Owner directory</Link></li>
+            <li><Link to="/help" className="hover:text-white transition">Help center</Link></li>
           </ul>
         </div>
 

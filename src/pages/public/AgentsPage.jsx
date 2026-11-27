@@ -1,10 +1,10 @@
-import React from 'react';
-import { Phone, Mail, MapPin, Building, ShieldCheck, ArrowRight, Star } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Phone, MapPin, ShieldCheck, Star } from 'lucide-react';
 import PublicNavbar from '../../components/layout/PublicNavbar';
 import PublicFooter from '../../components/layout/PublicFooter';
-import { Link } from 'react-router-dom';
+import { getAgents } from '../../firebase/firestore';
 
-const agentsList = [
+const defaultAgents = [
   {
     name: 'Sara Siddiqui',
     agency: 'Prime Realty Consultants',
@@ -52,6 +52,8 @@ const agentsList = [
 ];
 
 export default function AgentsPage() {
+  const [agentsList, setAgentsList] = useState(defaultAgents);
+  useEffect(() => { getAgents().then((agents) => { if (agents.length) setAgentsList(agents); }).catch(() => {}); }, []);
   return (
     <div className="min-h-screen bg-[#f5f8f8] flex flex-col text-[#18393d]">
       <PublicNavbar />
@@ -108,33 +110,12 @@ export default function AgentsPage() {
                 >
                   <Phone size={13} /> Call
                 </a>
-                <Link
-                  to="/buy"
-                  className="py-2.5 rounded-xl bg-[#0b2e33] font-bold text-xs text-white flex items-center justify-center gap-1 hover:bg-[#15464c]"
-                >
-                  Listings
-                </Link>
+                  <span className="py-2.5 rounded-xl bg-[#0b2e33] font-bold text-xs text-white flex items-center justify-center">{agent.role || 'Owner'}</span>
               </div>
             </div>
           ))}
         </div>
 
-        {/* Join as Agent Banner */}
-        <div className="mt-16 bg-gradient-to-r from-[#0b2e33] to-[#184d53] rounded-3xl p-8 sm:p-10 text-white flex flex-col md:flex-row items-center justify-between gap-6">
-          <div>
-            <span className="text-xs font-bold uppercase tracking-wider text-[#8fe2eb]">For Real Estate Agents</span>
-            <h2 className="font-['Manrope'] text-2xl sm:text-3xl font-bold mt-1">Are you a licensed real estate agent or agency?</h2>
-            <p className="text-sm text-[#b2d5d8] mt-2 max-w-xl">
-              Publish your listings on ESTAVO, manage client leads, schedule viewings, and get verified agent status today.
-            </p>
-          </div>
-          <Link
-            to="/signup"
-            className="px-6 py-3.5 rounded-xl bg-[#92dce4] text-[#072428] font-bold text-sm hover:bg-white transition flex items-center gap-2 shrink-0"
-          >
-            Join as Agent <ArrowRight size={16} />
-          </Link>
-        </div>
       </main>
 
       <PublicFooter />

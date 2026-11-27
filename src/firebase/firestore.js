@@ -36,6 +36,25 @@ export async function getUserProfile(uid) {
   return snap.exists() ? { id: snap.id, ...snap.data() } : null;
 }
 
+// Public agent directory and owner dashboard management.
+export async function getAgents() {
+  const snap = await getDocs(query(collection(db, 'agents'), orderBy('name')));
+  return snap.docs.map((item) => ({ id: item.id, ...item.data() }));
+}
+
+export async function createAgent(data) {
+  const ref = await addDoc(collection(db, 'agents'), { ...data, role: 'Owner', createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+  return ref.id;
+}
+
+export async function updateAgent(id, data) {
+  await updateDoc(doc(db, 'agents', id), { ...data, role: 'Owner', updatedAt: serverTimestamp() });
+}
+
+export async function deleteAgent(id) {
+  await deleteDoc(doc(db, 'agents', id));
+}
+
 export async function updateUserProfile(uid, data) {
   await updateDoc(doc(db, 'users', uid), {
     ...data,

@@ -1,18 +1,17 @@
-import React from 'react';
-import { Routes, Route, Navigate } from 'react-router-dom';
+import React, { useLayoutEffect, useRef } from 'react';
+import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { gsap } from 'gsap';
 import { AuthProvider, useAuth } from '../context/AuthContext';
 
 // Public Pages
 import HomePage from '../pages/public/HomePage';
-import BuyPage from '../pages/public/BuyPage';
-import RentPage from '../pages/public/RentPage';
-import CommercialPage from '../pages/public/CommercialPage';
-import SellPropertyPage from '../pages/public/SellPropertyPage';
 import AgentsPage from '../pages/public/AgentsPage';
 import AboutPage from '../pages/public/AboutPage';
 import ContactPage from '../pages/public/ContactPage';
 import PropertyDetailsPage from '../pages/public/PropertyDetailsPage';
 import LegalPage from '../pages/public/LegalPage';
+import HelpPage from '../pages/public/HelpPage';
+import NotFoundPage from '../pages/public/NotFoundPage';
 
 // Auth Pages
 import LoginPage from '../pages/auth/LoginPage';
@@ -31,6 +30,7 @@ import ReportsPage from '../pages/dashboard/ReportsPage';
 import AdminPage from '../pages/dashboard/AdminPage';
 import SettingsPage from '../pages/dashboard/SettingsPage';
 import InviteMembersPage from '../pages/dashboard/InviteMembersPage';
+import AgentDashboardPage from '../pages/dashboard/AgentDashboardPage';
 
 function ProtectedRoute({ children }) {
   const { user, loading, isDemo } = useAuth();
@@ -48,73 +48,37 @@ function ProtectedRoute({ children }) {
 }
 
 export default function App() {
+  const location = useLocation();
+  const routeRef = useRef(null);
+
+  useLayoutEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const context = gsap.context(() => {
+      gsap.fromTo('.app-route > *', { opacity: 0, y: 8 }, { opacity: 1, y: 0, duration: 0.32, ease: 'power1.out', clearProps: 'all' });
+    }, routeRef);
+    return () => context.revert();
+  }, [location.pathname]);
+
   return (
     <AuthProvider>
+      <div ref={routeRef} className="app-route">
       <Routes>
         {/* Public Website & Marketplace */}
         <Route path="/" element={<HomePage />} />
-        <Route path="/buy" element={<BuyPage />} />
-        <Route path="/rent" element={<RentPage />} />
-        <Route path="/commercial" element={<CommercialPage />} />
-        <Route path="/sell" element={<SellPropertyPage />} />
         <Route path="/agents" element={<AgentsPage />} />
         <Route path="/about" element={<AboutPage />} />
         <Route path="/contact" element={<ContactPage />} />
-        <Route path="/property/:id" element={<PropertyDetailsPage />} />
+        <Route path="/help" element={<HelpPage />} />
+        <Route path="/dashboard" element={<AgentDashboardPage />} />
         <Route path="/privacy" element={<LegalPage type="privacy" />} />
         <Route path="/terms" element={<LegalPage type="terms" />} />
-
-        {/* Auth */}
         <Route path="/login" element={<LoginPage />} />
         <Route path="/signup" element={<SignupPage />} />
 
-        {/* Demo - Public access to dashboard with sample data */}
-        <Route
-          path="/demo"
-          element={
-            <ProtectedRoute>
-              <DashboardLayout />
-            </ProtectedRoute>
-          }
-        >
-          <Route index element={<OverviewPage />} />
-          <Route path="properties" element={<PropertiesPage />} />
-          <Route path="properties/:id" element={<PropertyDetailPage />} />
-          <Route path="tenants" element={<TenantsPage />} />
-          <Route path="finance" element={<FinancePage />} />
-          <Route path="maintenance" element={<MaintenancePage />} />
-          <Route path="marketplace-management" element={<MarketplaceManagementPage />} />
-          <Route path="reports" element={<ReportsPage />} />
-          <Route path="admin" element={<AdminPage />} />
-          <Route path="settings" element={<SettingsPage />} />
-          <Route path="team" element={<InviteMembersPage />} />
-        </Route>
-
-        {/* Authenticated Dashboard */}
-        <Route
-          path="/app"
-          element={
-            <ProtectedRoute>
-              <DashboardLayout />
-            </ProtectedRoute>
-          }
-        >
-          <Route index element={<OverviewPage />} />
-          <Route path="properties" element={<PropertiesPage />} />
-          <Route path="properties/:id" element={<PropertyDetailPage />} />
-          <Route path="tenants" element={<TenantsPage />} />
-          <Route path="finance" element={<FinancePage />} />
-          <Route path="maintenance" element={<MaintenancePage />} />
-          <Route path="marketplace-management" element={<MarketplaceManagementPage />} />
-          <Route path="reports" element={<ReportsPage />} />
-          <Route path="admin" element={<AdminPage />} />
-          <Route path="settings" element={<SettingsPage />} />
-          <Route path="team" element={<InviteMembersPage />} />
-        </Route>
-
-        {/* Fallback */}
-        <Route path="*" element={<Navigate to="/" replace />} />
+        {/* 404 Notfound */}
+        <Route path="*" element={<NotFoundPage />} />
       </Routes>
+      </div>
     </AuthProvider>
   );
 }

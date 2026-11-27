@@ -38,6 +38,10 @@ export default function DashboardLayout() {
   const [notifications, setNotifications] = useState([]);
   const [demoNoticeDismissed, setDemoNoticeDismissed] = useState(false);
 
+  useEffect(() => {
+    setSidebarOpen(false);
+  }, [location.pathname]);
+
   const loadNotifications = async () => {
     if (isDemo) return;
     try {
@@ -195,6 +199,8 @@ export default function DashboardLayout() {
           </div>
         </div>
       </aside>
+
+      {sidebarOpen && <button className="fixed inset-0 z-30 bg-[#0b2e33]/40 backdrop-blur-[2px] lg:hidden" onClick={() => setSidebarOpen(false)} aria-label="Close sidebar" />}
 
       {/* Main Content Area */}
       <div className="flex-1 lg:pl-64 flex flex-col min-w-0">

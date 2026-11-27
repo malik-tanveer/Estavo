@@ -1,0 +1,21 @@
+.agent-dashboard {
+  color: #18393d;
+
+  button {
+    transition: background-color 160ms ease, border-color 160ms ease, transform 160ms ease;
+    &:active { transform: translateY(1px); }
+  }
+
+  input:focus {
+    border-color: #5b9297;
+    outline: 3px solid rgb(91 146 151 / 16%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .agent-dashboard,
+  .agent-dashboard * {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}
