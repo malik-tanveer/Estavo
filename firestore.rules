@@ -1,151 +1,201 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-
-    // ── Helper Functions ──────────────────────────────────────────────────────
-    function isSignedIn() {
+    function signedIn() {
       return request.auth != null;
     }
 
-    function isOwner(uid) {
-      return isSignedIn() && request.auth.uid == uid;
+    function admin() {
+      return signedIn() && (
+        request.auth.token.get('admin', false) == true ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
     }
 
-    function getUserData() {
-      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    function owner(uid) {
+      return signedIn() && request.auth.uid == uid;
     }
 
-    function getUserOrgId() {
-      return getUserData().organizationId;
+    function building(buildingId) {
+      return get(/databases/$(database)/documents/buildings/$(buildingId)).data;
     }
 
-    function getUserRole() {
-      return getUserData().currentRole;
+    function canManageBuilding(buildingId) {
+      let b = building(buildingId);
+      return admin() || (signedIn() && (
+        b.ownerUid == request.auth.uid ||
+        b.managerUid == request.auth.uid ||
+        (b.get('assignedManagerUids', []) is list && request.auth.uid in b.get('assignedManagerUids', []))
+      ));
     }
 
-    function isOrgMember(orgId) {
-      return isSignedIn() && getUserOrgId() == orgId;
+    function validNewProfile(uid) {
+      return owner(uid)
+        && request.resource.data.get('uid', uid) == uid
+        && request.resource.data.get('role', '') != 'admin'
+        && request.resource.data.get('isAdmin', false) != true
+        && request.resource.data.get('approvalStatus', 'pending') != 'approved';
     }
 
-    function isOrgOwner(orgId) {
-      let org = get(/databases/$(database)/documents/organizations/$(orgId)).data;
-      return isSignedIn() && org.ownerUid == request.auth.uid;
+    // Admin allowlist entries are provisioned only through trusted Firebase tooling.
+    match /admins/{uid} {
+      allow read: if owner(uid) || admin();
+      allow write: if false;
     }
 
-    // ── Users ─────────────────────────────────────────────────────────────────
     match /users/{uid} {
-      allow read: if isSignedIn();
-      allow create: if isOwner(uid);
-      allow update: if isOwner(uid);
-      allow delete: if false;
+      allow get: if owner(uid) || admin();
+      allow list: if admin();
+      allow create: if validNewProfile(uid);
+      allow update: if admin() || (owner(uid)
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny([
+          'role', 'isAdmin', 'admin', 'approvalStatus', 'verificationStatus', 'suspended'
+        ]));
+      allow delete: if admin();
     }
 
-    // ── Organizations ─────────────────────────────────────────────────────────
-    match /organizations/{orgId} {
-      allow read: if isOrgMember(orgId);
-      allow create: if isSignedIn();
-      allow update: if isOrgOwner(orgId);
-      allow delete: if isOrgOwner(orgId);
+    match /properties/{propertyId} {
+      // Public pages must query approved listings; owner/admin reads include private review states.
+      allow get, list: if (resource.data.get('approvalStatus', '') == 'approved'
+          && resource.data.get('status', 'published') == 'published')
+        || owner(resource.data.get('ownerUid', '')) || admin();
+      allow create: if signedIn()
+        && request.resource.data.get('ownerUid', '') == request.auth.uid
+        && request.resource.data.get('approvalStatus', '') == 'pending'
+        && request.resource.data.get('featured', false) != true;
+      allow update: if admin() || (owner(resource.data.get('ownerUid', ''))
+        && request.resource.data.get('ownerUid', '') == resource.data.get('ownerUid', '')
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['featured'])
+        && request.resource.data.get('approvalStatus', '') in ['pending', 'rejected']);
+      allow delete: if admin() || owner(resource.data.get('ownerUid', ''));
     }
 
-    // ── Invitations ───────────────────────────────────────────────────────────
-    match /invitations/{inviteId} {
-      // Owner can read their org's invitations
-      allow read: if isSignedIn() && (
-        isOrgOwner(resource.data.orgId) ||
-        request.auth.token.email == resource.data.email
-      );
-      // Owner can create invitations for their org
-      allow create: if isSignedIn() && isOrgOwner(request.resource.data.orgId);
-      // Owner can update/delete; invitee can update status (accept/decline)
-      allow update: if isSignedIn() && (
-        isOrgOwner(resource.data.orgId) ||
-        request.auth.token.email == resource.data.email
-      );
-      allow delete: if isSignedIn() && isOrgOwner(resource.data.orgId);
+    match /agents/{agentUid} {
+      allow get, list: if resource.data.get('approvalStatus', '') == 'approved'
+        || owner(agentUid) || admin();
+      allow create, update, delete: if admin();
     }
 
-    // ── Properties ────────────────────────────────────────────────────────────
-    match /properties/{propId} {
-      allow read: if isSignedIn() && isOrgMember(resource.data.orgId);
-      allow create: if isSignedIn() && isOrgMember(request.resource.data.orgId);
-      allow update: if isSignedIn() && isOrgMember(resource.data.orgId);
-      allow delete: if isSignedIn() && isOrgOwner(resource.data.orgId);
+    match /agentApplications/{appId} {
+      allow get, list: if admin() || owner(resource.data.get('uid', ''));
+      allow create: if signedIn()
+        && request.resource.data.get('uid', '') == request.auth.uid
+        && request.resource.data.get('approvalStatus', '') == 'pending';
+      allow update: if admin() || (owner(resource.data.get('uid', ''))
+        && request.resource.data.get('uid', '') == request.auth.uid
+        && request.resource.data.get('approvalStatus', '') == resource.data.get('approvalStatus', 'pending'));
+      allow delete: if admin();
     }
 
-    // ── Tenants ───────────────────────────────────────────────────────────────
-    match /tenants/{tenantId} {
-      allow read: if isSignedIn() && isOrgMember(resource.data.orgId);
-      allow create: if isSignedIn() && isOrgMember(request.resource.data.orgId);
-      allow update: if isSignedIn() && isOrgMember(resource.data.orgId);
-      allow delete: if isSignedIn() && isOrgOwner(resource.data.orgId);
+    match /buildings/{buildingId} {
+      allow get, list: if admin() || owner(resource.data.get('ownerUid', ''))
+        || (signedIn() && (resource.data.get('managerUid', '') == request.auth.uid
+          || (resource.data.get('assignedManagerUids', []) is list
+            && request.auth.uid in resource.data.get('assignedManagerUids', []))));
+      allow create: if signedIn()
+        && request.resource.data.get('ownerUid', '') == request.auth.uid
+        && request.resource.data.get('approvalStatus', '') == 'pending';
+      allow update: if admin() || (owner(resource.data.get('ownerUid', ''))
+        && request.resource.data.get('ownerUid', '') == resource.data.get('ownerUid', '')
+        && request.resource.data.get('approvalStatus', '') in [resource.data.get('approvalStatus', 'pending'), 'pending'])
+        || (canManageBuilding(buildingId)
+          && !admin()
+          && !owner(resource.data.get('ownerUid', ''))
+          && !request.resource.data.diff(resource.data).affectedKeys().hasAny([
+            'ownerUid', 'approvalStatus', 'managerUid', 'assignedManagerUids'
+          ]));
+      allow delete: if admin() || owner(resource.data.get('ownerUid', ''));
     }
 
-    // ── Finance ───────────────────────────────────────────────────────────────
-    match /invoices/{id} {
-      allow read, write: if isSignedIn() && isOrgMember(
-        resource == null ? request.resource.data.orgId : resource.data.orgId
-      );
+    // Operational records are private to the building owner, assigned managers, and admins.
+    match /units/{id} {
+      allow get, list: if canManageBuilding(resource.data.get('buildingId', ''));
+      allow create: if canManageBuilding(request.resource.data.get('buildingId', ''));
+      allow update: if canManageBuilding(resource.data.get('buildingId', ''))
+        && request.resource.data.get('buildingId', '') == resource.data.get('buildingId', '');
+      allow delete: if admin() || owner(building(resource.data.get('buildingId', '')).get('ownerUid', ''));
+    }
+
+    match /tenants/{id} {
+      allow get, list: if canManageBuilding(resource.data.get('buildingId', ''));
+      allow create: if canManageBuilding(request.resource.data.get('buildingId', ''));
+      allow update: if canManageBuilding(resource.data.get('buildingId', ''))
+        && request.resource.data.get('buildingId', '') == resource.data.get('buildingId', '');
+      allow delete: if admin() || owner(building(resource.data.get('buildingId', '')).get('ownerUid', ''));
+    }
+
+    match /agreements/{id} {
+      allow get, list: if canManageBuilding(resource.data.get('buildingId', ''));
+      allow create: if canManageBuilding(request.resource.data.get('buildingId', ''));
+      allow update: if canManageBuilding(resource.data.get('buildingId', ''))
+        && request.resource.data.get('buildingId', '') == resource.data.get('buildingId', '');
+      allow delete: if admin() || owner(building(resource.data.get('buildingId', '')).get('ownerUid', ''));
     }
 
     match /payments/{id} {
-      allow read, write: if isSignedIn() && isOrgMember(
-        resource == null ? request.resource.data.orgId : resource.data.orgId
-      );
+      allow get, list: if canManageBuilding(resource.data.get('buildingId', ''));
+      allow create: if canManageBuilding(request.resource.data.get('buildingId', ''));
+      allow update: if canManageBuilding(resource.data.get('buildingId', ''))
+        && request.resource.data.get('buildingId', '') == resource.data.get('buildingId', '');
+      allow delete: if admin() || owner(building(resource.data.get('buildingId', '')).get('ownerUid', ''));
     }
 
     match /expenses/{id} {
-      allow read: if isSignedIn() && isOrgMember(resource.data.orgId);
-      allow create: if isSignedIn() && isOrgMember(request.resource.data.orgId);
-      allow delete: if isSignedIn() && isOrgOwner(resource.data.orgId);
+      allow get, list: if canManageBuilding(resource.data.get('buildingId', ''));
+      allow create: if canManageBuilding(request.resource.data.get('buildingId', ''));
+      allow update: if canManageBuilding(resource.data.get('buildingId', ''))
+        && request.resource.data.get('buildingId', '') == resource.data.get('buildingId', '');
+      allow delete: if admin() || owner(building(resource.data.get('buildingId', '')).get('ownerUid', ''));
     }
 
-    // ── Maintenance ───────────────────────────────────────────────────────────
     match /maintenance/{id} {
-      allow read, write: if isSignedIn() && isOrgMember(
-        resource == null ? request.resource.data.orgId : resource.data.orgId
-      );
+      allow get, list: if canManageBuilding(resource.data.get('buildingId', ''));
+      allow create: if canManageBuilding(request.resource.data.get('buildingId', ''));
+      allow update: if canManageBuilding(resource.data.get('buildingId', ''))
+        && request.resource.data.get('buildingId', '') == resource.data.get('buildingId', '');
+      allow delete: if admin() || owner(building(resource.data.get('buildingId', '')).get('ownerUid', ''));
     }
 
-    // ── Marketplace Listings (public read, org write) ─────────────────────────
-    match /listings/{id} {
-      allow read: if true;  // Public marketplace
-      allow create: if isSignedIn();
-      allow update, delete: if isSignedIn() && (
-        resource.data.ownerUid == request.auth.uid ||
-        isOrgOwner(resource.data.orgId)
-      );
-    }
-
-    // ── Inquiries ─────────────────────────────────────────────────────────────
     match /inquiries/{id} {
-      allow create: if true; // Anyone can submit inquiry
-      allow read: if isSignedIn() && isOrgMember(resource.data.orgId);
-      allow update: if isSignedIn() && isOrgMember(resource.data.orgId);
+      allow get, list: if admin() || owner(resource.data.get('senderUid', ''))
+        || owner(resource.data.get('recipientUid', ''));
+      allow create: if signedIn() && request.resource.data.get('senderUid', '') == request.auth.uid;
+      allow update: if admin() || owner(resource.data.get('recipientUid', ''));
+      allow delete: if admin() || owner(resource.data.get('senderUid', ''));
     }
 
-    // ── Favorites ─────────────────────────────────────────────────────────────
-    match /favorites/{userId} {
-      allow read, write: if isOwner(userId);
+    match /propertyInquiries/{id} {
+      allow get, list: if admin() || owner(resource.data.get('buyerId', ''))
+        || owner(resource.data.get('recipientUid', ''));
+      allow create: if signedIn()
+        && request.resource.data.get('buyerId', '') == request.auth.uid
+        && request.resource.data.get('propertyId', '') is string;
+      allow update: if admin() || owner(resource.data.get('recipientUid', ''));
+      allow delete: if admin() || owner(resource.data.get('buyerId', ''));
     }
 
-    // ── Notifications ─────────────────────────────────────────────────────────
-    match /notifications/{id} {
-      allow read: if isSignedIn() && isOrgMember(resource.data.orgId);
-      allow create: if isSignedIn() && isOrgMember(request.resource.data.orgId);
-      allow update: if isSignedIn() && isOrgMember(resource.data.orgId);
+    match /favorites/{id} {
+      allow get, list: if admin() || owner(resource.data.get('userUid', ''));
+      allow create: if signedIn() && request.resource.data.get('userUid', '') == request.auth.uid;
+      allow update: if false;
+      allow delete: if admin() || owner(resource.data.get('userUid', ''));
     }
 
-    // ── Activity Logs ─────────────────────────────────────────────────────────
-    match /activityLogs/{id} {
-      allow read: if isSignedIn() && isOrgMember(resource.data.orgId);
-      allow create: if isSignedIn() && isOrgMember(request.resource.data.orgId);
+    match /contactMessages/{id} {
+      allow create: if request.resource.data.get('name', '') is string
+        && request.resource.data.get('name', '').size() >= 2
+        && request.resource.data.get('email', '') is string
+        && request.resource.data.get('message', '') is string
+        && request.resource.data.get('message', '').size() >= 5;
+      allow get, list, update, delete: if admin();
     }
 
-    // Agent directory is public; management writes require Firebase Authentication.
-    match /agents/{agentId} {
-      allow read: if true;
-      allow create, update, delete: if isSignedIn();
+    match /adminLogs/{id} {
+      allow get, list: if admin();
+      allow create: if admin() && request.resource.data.get('adminUid', '') == request.auth.uid;
+      allow update, delete: if false;
     }
+
+    // Unmatched collections are denied by default.
   }
 }
