@@ -20,12 +20,10 @@ import {
   Building2,
   CheckCircle2,
   Heart,
-  Layers,
   LoaderCircle,
   MapPin,
   Maximize2,
   Send,
-  Video,
 } from 'lucide-react';
 import { db } from '../../lib/firebase';
 import { useCurrentUser } from './AuthProvider';
@@ -34,7 +32,7 @@ export default function PropertyDetailClient({ propertyId }) {
   const { user, profile } = useCurrentUser();
   const [property, setProperty] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [favId, setFavId] = useState(null);
+  const [favDocId, setFavDocId] = useState('');
   const [phone, setPhone] = useState('');
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
@@ -46,18 +44,26 @@ export default function PropertyDetailClient({ propertyId }) {
       setLoading(false);
       return;
     }
+
     getDoc(doc(db, 'properties', propertyId))
       .then((snap) => {
         if (snap.exists()) {
-          setProperty({ id: snap.id, ...snap.data() });
+          const data = snap.data();
+          if (data.approvalStatus === 'approved' && data.status === 'published') {
+            setProperty({ id: snap.id, ...data });
+          }
         }
       })
-      .catch(() => {})
+      .catch(() => setProperty(null))
       .finally(() => setLoading(false));
   }, [propertyId]);
 
   useEffect(() => {
-    if (!db || !user || !propertyId) return;
+    if (!db || !user || !propertyId) {
+      setFavDocId('');
+      return;
+    }
+
     getDocs(
       query(
         collection(db, 'favorites'),
@@ -66,16 +72,16 @@ export default function PropertyDetailClient({ propertyId }) {
       )
     )
       .then((snap) => {
-        if (!snap.empty) setFavId(snap.docs[0].id);
+        setFavDocId(snap.empty ? '' : snap.docs[0].id);
       })
       .catch(() => {});
   }, [user, propertyId]);
 
   const toggleFavorite = async () => {
     if (!user || !db || !property) return;
-    if (favId) {
-      await deleteDoc(doc(db, 'favorites', favId));
-      setFavId(null);
+    if (favDocId) {
+      await deleteDoc(doc(db, 'favorites', favDocId));
+      setFavDocId('');
     } else {
       const ref = await addDoc(collection(db, 'favorites'), {
         userUid: user.uid,
@@ -85,7 +91,7 @@ export default function PropertyDetailClient({ propertyId }) {
         propertyCity: property.city,
         createdAt: serverTimestamp(),
       });
-      setFavId(ref.id);
+      setFavDocId(ref.id);
     }
   };
 
@@ -99,7 +105,7 @@ export default function PropertyDetailClient({ propertyId }) {
         type: 'property',
         propertyId: property.id,
         propertyTitle: property.title,
-        recipientUid: property.agentUid || property.ownerUid,
+        recipientUid: property.ownerUid || '',
         senderUid: user.uid,
         senderName: profile.name || user.displayName || '',
         senderEmail: user.email || '',
@@ -129,14 +135,20 @@ export default function PropertyDetailClient({ propertyId }) {
     return (
       <div className="empty-state">
         <Building2 size={28} />
-        <h3>Property not found</h3>
-        <p>This listing may be pending approval, unpublished, or removed.</p>
+        <h3>Property listing not available</h3>
+        <p>This property may have been removed or is no longer published on ESTAVO.</p>
         <Link href="/properties" className="inline-cta">
-          Back to Marketplace
+          Back to Properties
         </Link>
       </div>
     );
   }
+
+  const amenities = Array.isArray(property.amenities)
+    ? property.amenities
+    : typeof property.amenities === 'string' && property.amenities.trim()
+      ? property.amenities.split(',').map((s) => s.trim()).filter(Boolean)
+      : [];
 
   return (
     <div className="property-detail">
@@ -144,44 +156,63 @@ export default function PropertyDetailClient({ propertyId }) {
         <Link href="/properties" className="profile-back-link">
           <ArrowLeft size={15} /> Back to Properties
         </Link>
+
         {user && (
-          <button type="button" className="profile-back-link" onClick={toggleFavorite}>
-            <Heart size={15} fill={favId ? 'currentColor' : 'none'} />
-            {favId ? 'Saved to Favorites' : 'Save Property'}
+          <button
+            type="button"
+            className={`profile-back-link ${favDocId ? 'is-saved' : ''}`}
+            onClick={toggleFavorite}
+          >
+            <Heart size={15} fill={favDocId ? 'currentColor' : 'none'} />
+            {favDocId ? 'Saved to Favorites' : 'Save Property'}
           </button>
         )}
       </div>
 
-      {property.images?.length > 0 && (
-        <div className="property-gallery">
-          {property.images.map((src, i) => (
-            <img key={src + i} src={src} alt={`${property.title} image ${i + 1}`} />
-          ))}
-        </div>
-      )}
-
       <div className="property-detail__grid">
         <div className="property-detail__main">
-          <div className="listing-card__top">
+          <div>
             <span className="listing-badge">
+              {property.featured ? 'Featured · ' : ''}
               {property.purpose === 'Rent' ? 'For Rent' : 'For Sale'}
             </span>
-            <small>
-              {property.category} · {property.propertyType}
-            </small>
           </div>
+
           <h1>{property.title}</h1>
           <p className="property-detail__price">{property.price}</p>
           <p className="property-detail__loc">
-            <MapPin size={16} /> {[property.address, property.location, property.city].filter(Boolean).join(', ')}
+            <MapPin size={16} />
+            <span>
+              {[property.address, property.location, property.city].filter(Boolean).join(', ')}
+            </span>
           </p>
 
+          {property.images?.length > 0 && (
+            <div className="property-gallery">
+              {property.images.map((src, idx) => (
+                <img key={idx} src={src} alt={`${property.title} photo ${idx + 1}`} />
+              ))}
+            </div>
+          )}
+
           <div className="property-specs-grid">
+            <div>
+              <Building2 size={16} />
+              <span>Category</span>
+              <b>{property.category || 'Property'}</b>
+            </div>
+            <div>
+              <Building2 size={16} />
+              <span>Type</span>
+              <b>{property.propertyType || 'Listing'}</b>
+            </div>
             {property.areaSize && (
               <div>
                 <Maximize2 size={16} />
                 <span>Area</span>
-                <b>{property.areaSize} {property.areaUnit || ''}</b>
+                <b>
+                  {property.areaSize} {property.areaUnit || ''}
+                </b>
               </div>
             )}
             {property.bedrooms ? (
@@ -198,49 +229,35 @@ export default function PropertyDetailClient({ propertyId }) {
                 <b>{property.bathrooms}</b>
               </div>
             ) : null}
-            {property.floors ? (
-              <div>
-                <Layers size={16} />
-                <span>Floors</span>
-                <b>{property.floors}</b>
-              </div>
-            ) : null}
           </div>
 
-          <section>
-            <h2>Description</h2>
-            <p>{property.description}</p>
-          </section>
-
-          {property.amenities?.length > 0 && (
+          {property.description && (
             <section>
-              <h2>Amenities</h2>
-              <div className="amenities-list">
-                {property.amenities.map((a) => (
-                  <span key={a}>{a}</span>
-                ))}
-              </div>
+              <h2>Description</h2>
+              <p>{property.description}</p>
             </section>
           )}
 
-          {property.videoUrl && (
+          {amenities.length > 0 && (
             <section>
-              <h2>Property Video</h2>
-              <a href={property.videoUrl} target="_blank" rel="noreferrer" className="inline-cta inline-cta--ghost">
-                <Video size={16} /> Watch Property Video
-              </a>
+              <h2>Amenities &amp; Features</h2>
+              <div className="amenities-list">
+                {amenities.map((item) => (
+                  <span key={item}>{item}</span>
+                ))}
+              </div>
             </section>
           )}
         </div>
 
         <aside className="property-detail__sidebar">
           <div className="contact-form">
-            <h3>Contact Seller / Agent</h3>
-            <p>Listed by {property.ownerName || 'ESTAVO Member'}</p>
+            <h3>Inquire about this property</h3>
+            <p>Send a direct inquiry to the property owner or listing advisor.</p>
 
             {!user ? (
               <div className="listing-auth-prompt">
-                <p>Login and complete your profile to submit a property inquiry.</p>
+                <p>Login and complete your profile to send an inquiry.</p>
                 <div className="listing-auth-prompt__links">
                   <Link href="/login" className="inline-cta">
                     Login
@@ -252,7 +269,7 @@ export default function PropertyDetailClient({ propertyId }) {
               </div>
             ) : !profile?.profileComplete ? (
               <div className="listing-auth-prompt">
-                <p>Please complete your profile before sending property inquiries.</p>
+                <p>Please complete your profile before sending a property inquiry.</p>
                 <Link href="/app/profile" className="inline-cta">
                   Complete Profile
                 </Link>
@@ -261,7 +278,7 @@ export default function PropertyDetailClient({ propertyId }) {
               <div className="contact-success">
                 <CheckCircle2 size={24} />
                 <h3>Inquiry sent</h3>
-                <p>Your inquiry has been saved and delivered to the listing owner/agent.</p>
+                <p>Your inquiry has been submitted for this property.</p>
               </div>
             ) : (
               <form onSubmit={handleInquiry} className="inquiry-stack">
@@ -282,7 +299,7 @@ export default function PropertyDetailClient({ propertyId }) {
                     required
                     value={message}
                     onChange={(e) => setMessage(e.target.value)}
-                    placeholder="I'm interested in viewing or purchasing this property..."
+                    placeholder="Ask about availability, viewing schedule, or lease/purchase terms..."
                   />
                 </label>
                 {error && <p className="auth-error">{error}</p>}

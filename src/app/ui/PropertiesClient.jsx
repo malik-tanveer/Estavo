@@ -21,12 +21,18 @@ import {
   LoaderCircle,
   MapPin,
   Maximize2,
+  RotateCcw,
   Search,
 } from 'lucide-react';
 import { db } from '../../lib/firebase';
 import { useCurrentUser } from './AuthProvider';
 
-export default function PropertiesClient({ initialQuery = '', initialPurpose = 'All', initialCategory = 'All' }) {
+export default function PropertiesClient({
+  initialQuery = '',
+  initialPurpose = 'All',
+  initialCategory = 'All',
+  initialType = 'All',
+}) {
   const { user, profile } = useCurrentUser();
   const [listings, setListings] = useState([]);
   const [favorites, setFavorites] = useState({});
@@ -34,9 +40,17 @@ export default function PropertiesClient({ initialQuery = '', initialPurpose = '
 
   const [purpose, setPurpose] = useState(initialPurpose);
   const [category, setCategory] = useState(initialCategory);
-  const [propertyType, setPropertyType] = useState('All');
+  const [propertyType, setPropertyType] = useState(initialType);
   const [maxPrice, setMaxPrice] = useState('');
   const [search, setSearch] = useState(initialQuery);
+
+  const clearFilters = () => {
+    setPurpose('All');
+    setCategory('All');
+    setPropertyType('All');
+    setMaxPrice('');
+    setSearch('');
+  };
 
   useEffect(() => {
     if (!db) {
@@ -117,33 +131,40 @@ export default function PropertiesClient({ initialQuery = '', initialPurpose = '
     return matchPurpose && matchCategory && matchType && matchPrice && matchSearch;
   });
 
+  const hasActiveFilters =
+    purpose !== 'All' ||
+    category !== 'All' ||
+    propertyType !== 'All' ||
+    Boolean(maxPrice) ||
+    Boolean(search.trim());
+
   return (
-    <div className="marketplace-wrap">
-      <div className="marketplace-toolbar">
-        <div className="marketplace-filters" role="tablist" aria-label="Purpose filter">
+    <div className="estavo-mp">
+      <div className="estavo-mp__bar">
+        <div className="estavo-mp__tabs" role="tablist" aria-label="Purpose filter">
           {['All', 'Buy', 'Rent'].map((tab) => (
             <button
               key={tab}
               type="button"
-              className={purpose === tab ? 'is-active' : ''}
+              className={`estavo-mp__tab ${purpose === tab ? 'is-active' : ''}`}
               onClick={() => setPurpose(tab)}
             >
-              {tab === 'All' ? 'All' : `For ${tab}`}
+              {tab === 'All' ? 'All Listings' : `For ${tab}`}
             </button>
           ))}
         </div>
 
-        <div className="marketplace-search">
+        <div className="estavo-mp__search">
           <Search size={16} />
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search city, location, or title..."
+            placeholder="Search city, area, street, or property title..."
           />
         </div>
 
         <select
-          className="filter-select"
+          className="estavo-mp__select"
           value={category}
           onChange={(e) => setCategory(e.target.value)}
           aria-label="Category"
@@ -154,7 +175,7 @@ export default function PropertiesClient({ initialQuery = '', initialPurpose = '
         </select>
 
         <select
-          className="filter-select"
+          className="estavo-mp__select"
           value={propertyType}
           onChange={(e) => setPropertyType(e.target.value)}
           aria-label="Property type"
@@ -171,52 +192,83 @@ export default function PropertiesClient({ initialQuery = '', initialPurpose = '
 
         <input
           type="number"
-          className="filter-price"
+          className="estavo-mp__price"
           value={maxPrice}
           onChange={(e) => setMaxPrice(e.target.value)}
-          placeholder="Max price"
+          placeholder="Max budget"
           aria-label="Maximum price"
         />
 
         <Link
           href={user ? (profile?.profileComplete ? '/app' : '/app/profile') : '/signup'}
-          className="inline-cta"
+          className="estavo-mp__list-btn"
         >
           List a Property <ArrowRight size={15} />
         </Link>
       </div>
 
+      {!loading && (
+        <div className="estavo-mp__summary">
+          <span>
+            Showing <strong>{visible.length}</strong>{' '}
+            {visible.length === 1 ? 'property' : 'properties'}
+          </span>
+          {hasActiveFilters && (
+            <button type="button" className="estavo-mp__reset" onClick={clearFilters}>
+              <RotateCcw size={13} /> Reset Filters
+            </button>
+          )}
+        </div>
+      )}
+
       {loading ? (
-        <div className="auth-loading">
-          <LoaderCircle className="spin-icon" size={24} />
+        <div className="estavo-mp__loading">
+          <LoaderCircle className="spin-icon" size={26} />
+          <span>Loading available properties...</span>
         </div>
       ) : visible.length === 0 ? (
-        <div className="empty-state">
-          <Building2 size={28} />
-          <h3>No approved properties match your search</h3>
+        <div className="estavo-mp__empty">
+          <div className="estavo-mp__empty-icon">
+            <Building2 size={26} />
+          </div>
+          <h3>No matching properties found.</h3>
           <p>
-            Only admin-approved and published listings appear here. Adjust your filters or submit a
-            new listing from your account workspace.
+            No published listings match your current filters. Try widening your budget, clearing a
+            filter, or checking back as new properties are added.
           </p>
+          <button type="button" className="estavo-mp__list-btn" onClick={clearFilters}>
+            Clear All Filters
+          </button>
         </div>
       ) : (
-        <div className="marketplace-grid">
+        <div className="estavo-mp__grid">
           {visible.map((item) => {
             const isFav = Boolean(favorites[item.id]);
             return (
-              <Link href={`/properties/${item.id}`} key={item.id} className="listing-card listing-card--link">
-                <div className="listing-thumb-wrap">
+              <Link href={`/properties/${item.id}`} key={item.id} className="estavo-card">
+                <div className="estavo-card__media">
                   {item.images?.[0] ? (
-                    <img src={item.images[0]} alt={item.title} className="listing-thumb" />
+                    <img src={item.images[0]} alt={item.title} className="estavo-card__img" />
                   ) : (
-                    <div className="listing-thumb listing-thumb--placeholder">
+                    <div className="estavo-card__placeholder">
                       <Building2 size={28} />
+                      <span>No Photo</span>
                     </div>
                   )}
+
+                  <span
+                    className={`estavo-card__tag ${
+                      item.purpose === 'Rent' ? 'is-rent' : 'is-sale'
+                    }`}
+                  >
+                    {item.featured ? 'Featured · ' : ''}
+                    {item.purpose === 'Rent' ? 'For Rent' : 'For Sale'}
+                  </span>
+
                   {user && (
                     <button
                       type="button"
-                      className={`fav-btn ${isFav ? 'is-saved' : ''}`}
+                      className={`estavo-card__fav ${isFav ? 'is-saved' : ''}`}
                       onClick={(e) => toggleFavorite(e, item)}
                       aria-label={isFav ? 'Remove from favorites' : 'Save to favorites'}
                     >
@@ -225,36 +277,38 @@ export default function PropertiesClient({ initialQuery = '', initialPurpose = '
                   )}
                 </div>
 
-                <div className="listing-card__top">
-                  <span className="listing-badge">
-                    {item.featured ? 'Featured · ' : ''}
-                    {item.purpose === 'Rent' ? 'For Rent' : 'For Sale'}
+                <div className="estavo-card__body">
+                  <span className="estavo-card__type">
+                    {item.category || 'Property'}
+                    {item.propertyType ? ` · ${item.propertyType}` : ''}
                   </span>
-                  <small>
-                    {item.category} · {item.propertyType}
-                  </small>
-                </div>
 
-                <h3>{item.title}</h3>
-                <p className="listing-price">{item.price}</p>
-                <p className="listing-desc">{item.description}</p>
+                  <h3 className="estavo-card__title">{item.title}</h3>
+                  <p className="estavo-card__price">{item.price}</p>
 
-                <div className="listing-meta">
-                  <span>
-                    <MapPin size={14} /> {item.city}
-                    {item.location ? `, ${item.location}` : ''}
-                  </span>
-                  <div className="listing-specs">
-                    {item.areaSize && (
+                  {item.description && <p className="estavo-card__desc">{item.description}</p>}
+
+                  <div className="estavo-card__footer">
+                    <div className="estavo-card__loc">
+                      <MapPin size={14} />
                       <span>
-                        <Maximize2 size={13} /> {item.areaSize} {item.areaUnit || ''}
+                        {item.city}
+                        {item.location ? `, ${item.location}` : ''}
                       </span>
-                    )}
-                    {item.bedrooms ? (
-                      <span>
-                        <BedDouble size={13} /> {item.bedrooms} Beds
-                      </span>
-                    ) : null}
+                    </div>
+
+                    <div className="estavo-card__specs">
+                      {item.areaSize && (
+                        <span>
+                          <Maximize2 size={13} /> {item.areaSize} {item.areaUnit || ''}
+                        </span>
+                      )}
+                      {item.bedrooms ? (
+                        <span>
+                          <BedDouble size={13} /> {item.bedrooms} Beds
+                        </span>
+                      ) : null}
+                    </div>
                   </div>
                 </div>
               </Link>

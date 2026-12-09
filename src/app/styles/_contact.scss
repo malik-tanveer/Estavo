@@ -1,0 +1,319 @@
+/* ==========================================================================
+   Contact Page & ContactFormClient
+   ========================================================================== */
+.contact-page .contact-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  gap: 24px;
+  align-items: start;
+}
+
+.contact-form-panel {
+  padding: 34px;
+  border: 1px solid var(--estavo-border);
+  border-radius: 24px;
+  background: var(--estavo-surface);
+  box-shadow: var(--estavo-shadow);
+}
+
+.estavo-contact-form {
+  text-align: left;
+
+  &__head {
+    margin-bottom: 24px;
+
+    h3 {
+      margin: 0 0 8px;
+      font-size: 24px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--estavo-text);
+    }
+
+    p {
+      margin: 0;
+      color: var(--estavo-text-secondary);
+      font-size: 14.5px;
+      line-height: 1.65;
+    }
+  }
+
+  &__kicker {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--estavo-text-muted);
+    margin-bottom: 6px;
+  }
+
+  &__actions {
+    margin-top: 22px;
+  }
+}
+
+.estavo-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.estavo-field {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+
+  &--wide {
+    grid-column: 1 / -1;
+  }
+
+  span {
+    font-size: 13px;
+    font-weight: 650;
+    color: var(--estavo-text);
+  }
+
+  input,
+  select,
+  textarea {
+    width: 100%;
+    padding: 12px 14px;
+    border-radius: 11px;
+    border: 1.5px solid var(--estavo-border-strong);
+    background-color: var(--estavo-input-bg);
+    color: var(--estavo-text);
+    font-size: 14px;
+    font-family: inherit;
+    outline: none;
+    transition: border-color 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
+
+    &::placeholder {
+      color: var(--estavo-text-muted);
+    }
+
+    &:focus {
+      border-color: var(--estavo-text-secondary);
+      background-color: var(--estavo-input-focus-bg);
+      box-shadow: 0 0 0 3px var(--estavo-focus-ring);
+    }
+  }
+
+  textarea {
+    resize: vertical;
+    min-height: 124px;
+  }
+}
+
+.estavo-contact-error {
+  margin: 16px 0 0;
+  padding: 12px 14px;
+  border-radius: 11px;
+  background-color: var(--estavo-danger-bg);
+  border: 1px solid var(--estavo-danger-border);
+  color: var(--estavo-danger-text);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
+.estavo-contact-submit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 22px;
+  border-radius: 11px;
+  border: none;
+  background-color: var(--estavo-accent);
+  color: var(--estavo-accent-contrast);
+  font-size: 14px;
+  font-weight: 750;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background-color 0.18s ease, transform 0.15s ease;
+
+  &:hover:not(:disabled) {
+    background-color: var(--estavo-accent-hover);
+    transform: translateY(-1px);
+  }
+
+  &:disabled {
+    opacity: 0.68;
+    cursor: not-allowed;
+  }
+}
+
+.estavo-contact-success {
+  padding: 36px;
+  border-radius: 18px;
+  border: 1.5px solid var(--estavo-success-border);
+  background-color: var(--estavo-success-bg);
+  text-align: left;
+
+  &__icon {
+    width: 48px;
+    height: 48px;
+    border-radius: 12px;
+    background-color: var(--estavo-pill-bg);
+    color: var(--estavo-pill-text);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 16px;
+  }
+
+  h3 {
+    margin: 0 0 8px;
+    font-size: 22px;
+    font-weight: 800;
+    color: var(--estavo-text);
+  }
+
+  p {
+    margin: 0 0 22px;
+    color: var(--estavo-text-secondary);
+    font-size: 14.5px;
+    line-height: 1.68;
+  }
+}
+
+.estavo-spin {
+  animation: estavoSpin 0.9s linear infinite;
+}
+
+@keyframes estavoSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.contact-channels {
+  display: grid;
+  gap: 12px;
+}
+
+.contact-page .contact-info-card {
+  padding: 20px;
+  border: 1px solid var(--estavo-border);
+  border-radius: 18px;
+  background: var(--estavo-surface);
+  color: var(--estavo-text);
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  text-decoration: none;
+  transition: border-color 0.15s ease, transform 0.15s ease;
+
+  &:hover {
+    border-color: var(--estavo-border-strong);
+    transform: translateY(-2px);
+  }
+
+  div {
+    display: grid;
+    gap: 4px;
+  }
+
+  span {
+    font-size: 11px;
+    font-weight: 750;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--estavo-text-muted);
+  }
+
+  b {
+    font-size: 15px;
+    color: var(--estavo-text);
+  }
+
+  small {
+    font-size: 12.5px;
+    color: var(--estavo-text-secondary);
+  }
+
+  &__icon {
+    width: 38px;
+    height: 38px;
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    border-radius: 11px;
+    background: var(--estavo-pill-bg);
+    color: var(--estavo-pill-text);
+  }
+}
+
+.contact-page .contact-reasons-box,
+.contact-page .contact-closing-box {
+  margin-top: 16px;
+  padding: 24px;
+  border: 1px solid var(--estavo-border);
+  border-radius: 18px;
+  background: var(--estavo-surface);
+
+  h3 {
+    margin: 0 0 12px;
+    color: var(--estavo-text);
+  }
+
+  p {
+    margin: 0 0 14px;
+    color: var(--estavo-text-secondary);
+    font-size: 13.5px;
+    line-height: 1.65;
+  }
+
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: grid;
+    gap: 12px;
+  }
+
+  li {
+    display: grid;
+    gap: 3px;
+    padding-top: 10px;
+    border-top: 1px solid var(--estavo-border);
+
+    b {
+      font-size: 13.5px;
+      color: var(--estavo-text);
+    }
+
+    span {
+      font-size: 12.5px;
+      color: var(--estavo-text-secondary);
+      line-height: 1.5;
+    }
+  }
+}
+
+.contact-page .contact-help-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13.5px;
+  font-weight: 750;
+  color: var(--estavo-text);
+}
+
+@media (max-width: 960px) {
+  .contact-page .contact-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .contact-form-panel,
+  .estavo-contact-success {
+    padding: 22px 18px;
+  }
+
+  .estavo-form-grid {
+    grid-template-columns: 1fr;
+  }
+}

@@ -9,8 +9,8 @@ export default async function AgentProfilePage({ params }) {
   return (
     <>
       <SiteHeader />
-      <main className="content-page">
-        <div className="content-body content-body--wide">
+      <main className="property-detail-shell">
+        <div className="property-detail-card">
           <AgentProfileClient agentId={id} />
         </div>
       </main>

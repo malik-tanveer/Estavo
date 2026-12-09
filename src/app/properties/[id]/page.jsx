@@ -9,8 +9,8 @@ export default async function PropertyDetailPage({ params }) {
   return (
     <>
       <SiteHeader />
-      <main className="content-page">
-        <div className="content-body content-body--wide">
+      <main className="property-detail-shell">
+        <div className="property-detail-card">
           <PropertyDetailClient propertyId={id} />
         </div>
       </main>

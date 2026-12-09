@@ -7,409 +7,713 @@ import { collection, getDocs, limit, orderBy, query, where } from 'firebase/fire
 import {
   ArrowRight,
   BadgeCheck,
+  BedDouble,
+  Briefcase,
   Building2,
+  Check,
   CircleDollarSign,
+  ClipboardCheck,
   Home,
   KeyRound,
+  Layers,
   MapPin,
+  Maximize2,
+  Receipt,
   Search,
-  ShieldCheck,
   Store,
+  UserCheck,
   Users,
   Wrench,
 } from 'lucide-react';
+import { db } from '../../lib/firebase';
 import SiteHeader from './SiteHeader';
 import SiteFooter from './SiteFooter';
-import { db } from '../../lib/firebase';
 
-const managementFeatures = [
-  [Building2, 'Buildings & Units', 'Register residential and commercial buildings, floors, apartments, and shops.'],
-  [Users, 'Tenant Records', 'Maintain verified tenant profiles, unit assignments, and rental agreements.'],
-  [CircleDollarSign, 'Rent Ledger & Payments', 'Track monthly rent collections, pending balances, expenses, and net income.'],
-  [Wrench, 'Maintenance & Inspections', 'Assign property managers, log inspections, and track maintenance requests.'],
+const platformFeatures = [
+  {
+    icon: Building2,
+    title: 'Property & Building Management',
+    description:
+      'Organize residential buildings, commercial complexes, and individual properties with complete address and structural details in one hub.',
+  },
+  {
+    icon: Layers,
+    title: 'Rental Unit Management',
+    description:
+      'Track apartments, flats, retail shops, offices, and storage spaces with real-time occupancy status and unit specifications.',
+  },
+  {
+    icon: Users,
+    title: 'Tenant Records & Leases',
+    description:
+      'Maintain verified tenant profiles, contact histories, lease start/end dates, and security deposit records without paper clutter.',
+  },
+  {
+    icon: CircleDollarSign,
+    title: 'Rent Tracking & Balances',
+    description:
+      'Monitor monthly rent schedules, paid receipts, partial payments, and overdue balances through a transparent payment workflow.',
+  },
+  {
+    icon: Receipt,
+    title: 'Property Expenses',
+    description:
+      'Log utility bills, repair costs, and recurring building expenses to understand the true net performance of every property.',
+  },
+  {
+    icon: Wrench,
+    title: 'Maintenance & Inspections',
+    description:
+      'Schedule routine inspections, record repair requests, and keep property upkeep organized before small issues escalate.',
+  },
+];
+
+const workspaceModules = [
+  {
+    title: 'Portfolio Directory',
+    description: 'Centralize buildings, floors, and property ownership details.',
+  },
+  {
+    title: 'Unit Availability',
+    description: 'See occupied, vacant, and upcoming available units at a glance.',
+  },
+  {
+    title: 'Tenant Ledger',
+    description: 'Access tenant contacts, lease terms, and historical records instantly.',
+  },
+  {
+    title: 'Payment Operations',
+    description: 'Keep monthly rent statuses and property expenses clearly reconciled.',
+  },
+  {
+    title: 'Daily Administration',
+    description: 'Replace scattered spreadsheets with one calm, structured workspace.',
+  },
+];
+
+const portfolioPoints = [
+  'Manage single homes or multi-story commercial and residential buildings.',
+  'Track occupancy across every flat, shop, and office without manual guesswork.',
+  'Keep tenant agreements, rent histories, and expense logs connected.',
+  'Access your entire property portfolio securely from desktop or mobile.',
+];
+
+const categories = [
+  {
+    icon: Home,
+    title: 'Residential Properties',
+    description:
+      'Explore houses, modern apartments, family flats, villas, and residential plots available for rent or purchase.',
+    cta: 'Explore Residential',
+    href: '/properties?category=Residential',
+  },
+  {
+    icon: Store,
+    title: 'Commercial Properties',
+    description:
+      'Browse high-visibility retail shops, corporate offices, showrooms, warehouses, and business spaces.',
+    cta: 'Explore Commercial',
+    href: '/properties?category=Commercial',
+  },
+  {
+    icon: Building2,
+    title: 'Buildings & Multi-Unit Spaces',
+    description:
+      'Discover complete apartment buildings, plazas, and multi-unit rental investments in one place.',
+    cta: 'Explore Buildings',
+    href: '/properties?type=Building',
+  },
+];
+
+const workflowSteps = [
+  {
+    number: '01',
+    title: 'Add & Structure Your Properties',
+    description:
+      'Create profiles for your buildings and break them down into individual apartments, shops, or office units.',
+  },
+  {
+    number: '02',
+    title: 'Onboard Tenants & Lease Terms',
+    description:
+      'Assign tenants to units with clear rent amounts, lease durations, and contact records.',
+  },
+  {
+    number: '03',
+    title: 'Track Rent, Expenses & Upkeep',
+    description:
+      'Monitor monthly collections, log building expenses, and stay ahead of maintenance from your daily dashboard.',
+  },
+];
+
+const audiences = [
+  {
+    icon: Building2,
+    title: 'Property Owners',
+    description:
+      'Gain complete visibility into your real estate assets, occupancy rates, and rental income without chasing paperwork.',
+    primary: true,
+  },
+  {
+    icon: KeyRound,
+    title: 'Landlords',
+    description:
+      'Keep rental units, tenant agreements, payment statuses, and maintenance logs organized in one reliable place.',
+    primary: true,
+  },
+  {
+    icon: UserCheck,
+    title: 'Property Managers',
+    description:
+      'Coordinate multi-building operations, track tenant requests, and maintain clean operational records every day.',
+    primary: true,
+  },
+  {
+    icon: Briefcase,
+    title: 'Real Estate Professionals',
+    description:
+      'Showcase verified listings on the ESTAVO marketplace and connect directly with serious buyers and tenants.',
+    primary: false,
+  },
+];
+
+const principles = [
+  {
+    number: '01',
+    title: 'Clarity First',
+    description:
+      'Every building, unit, and payment status is presented cleanly so you never have to dig for answers.',
+  },
+  {
+    number: '02',
+    title: 'Connected Structure',
+    description:
+      'Properties, units, tenants, and transactions link together naturally inside one unified workspace.',
+  },
+  {
+    number: '03',
+    title: 'Real-World Practicality',
+    description:
+      'Built around the actual routines of landlords and managers—not bloated, hard-to-learn enterprise tools.',
+  },
+  {
+    number: '04',
+    title: 'Anywhere Accessibility',
+    description:
+      'Review records, check rent statuses, or browse listings seamlessly across laptop, tablet, and phone.',
+  },
 ];
 
 export default function HomeScreen() {
   const router = useRouter();
-  const [searchLoc, setSearchLoc] = useState('');
-  const [purpose, setPurpose] = useState('Buy');
-  const [featured, setFeatured] = useState([]);
-  const [recent, setRecent] = useState([]);
-  const [agents, setAgents] = useState([]);
-  const [loadingData, setLoadingData] = useState(true);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [searchPurpose, setSearchPurpose] = useState('All');
+  const [featuredProperties, setFeaturedProperties] = useState([]);
 
   useEffect(() => {
-    if (!db) {
-      setLoadingData(false);
-      return;
-    }
-
-    Promise.all([
-      getDocs(
-        query(
-          collection(db, 'properties'),
-          where('approvalStatus', '==', 'approved'),
-          where('status', '==', 'published'),
-          orderBy('createdAt', 'desc'),
-          limit(12)
-        )
-      ).catch(() => null),
-      getDocs(
-        query(
-          collection(db, 'agents'),
-          where('approvalStatus', '==', 'approved'),
-          limit(6)
-        )
-      ).catch(() => null),
-    ])
-      .then(([propSnap, agentSnap]) => {
-        if (propSnap) {
-          const allProps = propSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
-          setFeatured(allProps.filter((p) => p.featured).slice(0, 3));
-          setRecent(allProps.slice(0, 6));
-        }
-        if (agentSnap) {
-          setAgents(agentSnap.docs.map((d) => ({ id: d.id, ...d.data() })));
-        }
-      })
-      .finally(() => setLoadingData(false));
+    if (!db) return;
+    getDocs(
+      query(
+        collection(db, 'properties'),
+        where('approvalStatus', '==', 'approved'),
+        where('status', '==', 'published'),
+        orderBy('createdAt', 'desc'),
+        limit(3)
+      )
+    )
+      .then((snap) => setFeaturedProperties(snap.docs.map((d) => ({ id: d.id, ...d.data() }))))
+      .catch(() => {});
   }, []);
 
-  const handleSearch = (e) => {
+  const handleHeroSearch = (e) => {
     e.preventDefault();
     const params = new URLSearchParams();
-    if (searchLoc.trim()) params.set('q', searchLoc.trim());
-    if (purpose) params.set('purpose', purpose);
-    router.push(`/properties?${params.toString()}`);
+    if (searchQuery.trim()) params.set('q', searchQuery.trim());
+    if (searchPurpose !== 'All') params.set('purpose', searchPurpose);
+    const qs = params.toString();
+    router.push(qs ? `/properties?${qs}` : '/properties');
   };
 
   return (
     <main className="site-shell">
       <SiteHeader />
 
-      {/* Hero Section */}
+      {/* Section 01 — Hero */}
       <section className="hero">
         <div className="hero-copy">
           <p className="eyebrow">
             <span />
-            ESTAVO BY SOFOTONIC · MANAGE PROPERTIES. SIMPLIFY LIVING.
+            PROPERTY MANAGEMENT &amp; REAL ESTATE OPERATIONS
           </p>
           <h1>
-            Discover, trade, and<br />
-            <em>manage real estate.</em>
+            Manage Properties.
+            <br />
+            <em>Simplify Living.</em>
           </h1>
           <p className="hero-description">
-            A complete Real Estate Marketplace and Property Management SaaS for Pakistan and
-            international users—built for buyers, sellers, agents, landlords, and property managers.
+            ESTAVO helps property owners, landlords, and managers organize buildings, rental units,
+            tenant records, and monthly rent operations through one connected digital workspace.
           </p>
 
-          <form className="hero-search" onSubmit={handleSearch}>
-            <div className="hero-search__tabs" role="tablist" aria-label="Property purpose">
-              {['Buy', 'Rent', 'Sell'].map((tab) => (
-                <button
-                  key={tab}
-                  type="button"
-                  className={purpose === tab ? 'is-active' : ''}
-                  onClick={() => {
-                    if (tab === 'Sell') {
-                      router.push('/app');
-                    } else {
-                      setPurpose(tab);
-                    }
-                  }}
-                >
-                  {tab}
-                </button>
-              ))}
-            </div>
-            <div className="hero-search__bar">
-              <MapPin size={18} />
-              <input
-                value={searchLoc}
-                onChange={(e) => setSearchLoc(e.target.value)}
-                placeholder="Search by city, area, or building (e.g. Karachi, DHA, Gulberg)..."
-              />
-              <button type="submit" className="hero-cta hero-cta--inline">
-                <Search size={16} />
-                Search
-              </button>
-            </div>
-          </form>
-
-          <div className="hero-links">
-            <Link href="/properties" className="hero-cta">
-              Browse Properties <ArrowRight size={16} />
+          <div className="hero-actions">
+            <Link href="/signup" className="hero-cta">
+              Get Started <ArrowRight size={16} />
             </Link>
-            <Link href="/agents" className="hero-cta hero-cta--outline">
-              Verified Agents
+            <Link href="/#platform" className="hero-cta hero-cta--secondary">
+              Explore Platform
             </Link>
           </div>
+
+          <form className="hero-search-form" onSubmit={handleHeroSearch} role="search" aria-label="Search properties">
+            <select
+              className="hero-search-form__purpose"
+              value={searchPurpose}
+              onChange={(e) => setSearchPurpose(e.target.value)}
+              aria-label="Property purpose"
+            >
+              <option value="All">Buy or Rent</option>
+              <option value="Buy">For Sale</option>
+              <option value="Rent">For Rent</option>
+            </select>
+            <div className="hero-search-form__input-wrap">
+              <Search size={16} aria-hidden="true" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search city, area, or property title..."
+                aria-label="Search properties"
+              />
+            </div>
+            <button type="submit" className="hero-search-form__submit">
+              Search <ArrowRight size={15} />
+            </button>
+          </form>
+
+          <p className="hero-footnote">
+            Replace scattered spreadsheets and notebooks with a structured property workspace.
+          </p>
         </div>
 
         <div className="hero-art">
-          <div className="palette-card">
-            <img src="/brand-palette.jpg" alt="ESTAVO brand color palette" />
-            <span>ESTAVO BRAND SYSTEM</span>
-          </div>
           <div className="workspace-card">
             <div className="workspace-card__head">
               <div>
-                <small>ESTAVO PLATFORM</small>
-                <b>Connected Real Estate</b>
+                <small>ESTAVO WORKSPACE</small>
+                <b>Live Property Operations</b>
               </div>
-              <span className="live-dot" />
+              <span className="live-dot" aria-hidden="true" />
             </div>
-            {[
-              [Home, 'Marketplace', 'Approved Buy & Rent Listings'],
-              [BadgeCheck, 'Verified Directory', 'Approved Agents & Brokers'],
-              [Building2, 'Operations', 'Buildings, Units & Rent Ledger'],
-            ].map(([Icon, small, title]) => (
-              <div className="workspace-stat" key={title}>
-                <Icon />
-                <div>
-                  <small>{small}</small>
-                  <b>{title}</b>
-                </div>
-                <ArrowRight />
+
+            <div className="workspace-stat">
+              <Building2 size={18} />
+              <div>
+                <small>PORTFOLIO &amp; UNITS</small>
+                <b>Buildings, Flats &amp; Commercial Spaces</b>
               </div>
-            ))}
+              <ClipboardCheck size={16} />
+            </div>
+
+            <div className="workspace-stat">
+              <Users size={18} />
+              <div>
+                <small>TENANTS &amp; LEASES</small>
+                <b>Verified Profiles &amp; Active Agreements</b>
+              </div>
+              <ClipboardCheck size={16} />
+            </div>
+
+            <div className="workspace-stat">
+              <CircleDollarSign size={18} />
+              <div>
+                <small>RENT &amp; LEDGER</small>
+                <b>Collections, Dues &amp; Property Expenses</b>
+              </div>
+              <ClipboardCheck size={16} />
+            </div>
+
             <div className="workspace-card__footer">
+              <span aria-hidden="true" />
+              Structured for property owners, landlords &amp; managers
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Section 02 — Product Introduction */}
+      <section className="intro-section">
+        <div className="intro-card">
+          <div>
+            <p className="eyebrow eyebrow--dark">
               <span />
-              Synced with Firebase Auth, Firestore &amp; Storage
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Categories */}
-      <section className="features-section">
-        <div className="section-heading">
-          <p className="eyebrow eyebrow--dark">
-            <span />
-            PROPERTY CATEGORIES
-          </p>
-          <h2>
-            Residential &amp; Commercial<br />
-            <span>across every segment.</span>
-          </h2>
-          <p>
-            Explore approved houses, apartments, commercial shops, offices, plots, and multi-unit
-            buildings.
-          </p>
-        </div>
-
-        <div className="category-grid">
-          <Link href="/properties?category=Residential" className="category-card">
-            <span className="feature-icon">
-              <Home size={22} />
-            </span>
-            <div>
-              <h3>Residential Properties</h3>
-              <p>Houses, villas, apartments, flats, and residential plots for families and investors.</p>
-            </div>
-            <ArrowRight size={18} />
-          </Link>
-          <Link href="/properties?category=Commercial" className="category-card">
-            <span className="feature-icon">
-              <Store size={22} />
-            </span>
-            <div>
-              <h3>Commercial &amp; Buildings</h3>
-              <p>Offices, retail shops, warehouses, plazas, and multi-unit rental buildings.</p>
-            </div>
-            <ArrowRight size={18} />
-          </Link>
-        </div>
-      </section>
-
-      {/* Featured & Recent Approved Listings */}
-      <section className="features-section" id="listings">
-        <div className="section-heading">
-          <p className="eyebrow eyebrow--dark">
-            <span />
-            APPROVED MARKETPLACE
-          </p>
-          <h2>
-            {featured.length > 0 ? 'Featured & Recent' : 'Recently Approved'}<br />
-            <span>property listings.</span>
-          </h2>
-          <p>
-            Only admin-approved and published listings appear in the public marketplace.{' '}
-            <Link href="/properties" className="inline-link">
-              View all properties →
-            </Link>
-          </p>
-        </div>
-
-        {loadingData ? (
-          <p className="muted-note">Loading approved properties...</p>
-        ) : recent.length === 0 ? (
-          <div className="empty-state" style={{ marginTop: 28 }}>
-            <Building2 size={28} />
-            <h3>No approved listings published yet</h3>
-            <p>
-              Sellers and agents can submit property listings from their workspace. Once approved by
-              the ESTAVO admin, they appear here automatically.
+              INTRODUCING ESTAVO
             </p>
-            <Link href="/signup" className="inline-cta">
-              List Your Property <ArrowRight size={15} />
-            </Link>
+            <h2>
+              Property management, <span>without the unnecessary complexity.</span>
+            </h2>
           </div>
-        ) : (
-          <div className="marketplace-grid" style={{ marginTop: 28 }}>
-            {(featured.length > 0 ? featured : recent).map((item) => (
-              <Link href={`/properties/${item.id}`} key={item.id} className="listing-card listing-card--link">
-                {item.images?.[0] && (
-                  <img src={item.images[0]} alt={item.title} className="listing-thumb" />
-                )}
-                <div className="listing-card__top">
-                  <span className="listing-badge">
-                    {item.featured ? 'Featured · ' : ''}
-                    {item.purpose === 'Rent' ? 'For Rent' : 'For Sale'}
-                  </span>
-                  <small>{item.propertyType}</small>
-                </div>
-                <h3>{item.title}</h3>
-                <p className="listing-price">{item.price}</p>
-                <div className="listing-meta">
-                  <span>
-                    <MapPin size={14} /> {item.city}
-                    {item.location ? ` · ${item.location}` : ''}
-                  </span>
-                </div>
-              </Link>
-            ))}
-          </div>
-        )}
-      </section>
-
-      {/* Verified Agents Section */}
-      <section className="features-section">
-        <div className="section-heading">
-          <p className="eyebrow eyebrow--dark">
-            <span />
-            VERIFIED PROFESSIONALS
-          </p>
-          <h2>
-            Approved Real Estate<br />
-            <span>Agents &amp; Brokers.</span>
-          </h2>
-          <p>
-            Connect with verified advisors who have passed ESTAVO approval.{' '}
-            <Link href="/agents" className="inline-link">
-              Explore all agents →
-            </Link>
-          </p>
-        </div>
-
-        {agents.length === 0 ? (
-          <div className="empty-state" style={{ marginTop: 28 }}>
-            <BadgeCheck size={28} />
-            <h3>Agent directory is open for verified applications</h3>
+          <div className="intro-card__body">
             <p>
-              Real estate agents and brokers can apply from their workspace to appear in the
-              public directory after admin verification.
+              Running rental properties involves juggling dozens of moving parts—from tracking unit
+              availability and lease renewals to recording monthly rent payments and building
+              expenses.
             </p>
-            <Link href="/agents" className="inline-cta">
-              Visit Agent Directory <ArrowRight size={15} />
+            <p>
+              ESTAVO brings all of your everyday property operations into one calm, organized
+              platform so you always have a clear, accurate view of your portfolio.
+            </p>
+            <Link href="/about" className="inline-cta">
+              Discover ESTAVO <ArrowRight size={16} />
             </Link>
           </div>
-        ) : (
-          <div className="agents-grid" style={{ marginTop: 28 }}>
-            {agents.slice(0, 3).map((agent) => (
-              <Link href={`/agent/${agent.id}`} key={agent.id} className="agent-card">
-                <div className="agent-card__head">
-                  {agent.photoURL && (
-                    <img src={agent.photoURL} alt={agent.fullName} className="agent-avatar" />
-                  )}
-                  <div>
-                    <span className="agent-badge">
-                      <BadgeCheck size={14} /> Verified
-                    </span>
-                    <h2>{agent.fullName}</h2>
-                    <p className="agent-role">
-                      {agent.title} · {agent.agencyName}
-                    </p>
-                  </div>
-                </div>
-                <div className="agent-card__meta">
-                  <span>
-                    <MapPin size={14} /> {agent.location}
-                  </span>
-                </div>
-              </Link>
-            ))}
-          </div>
-        )}
+        </div>
       </section>
 
-      {/* Property Owner & Management Features */}
-      <section className="features-section" id="features">
+      {/* Section 03 — Platform Features & Connected Workspace */}
+      <section className="features-section" id="platform">
         <div className="section-heading">
-          <p className="eyebrow eyebrow--dark">
-            <span />
-            FOR OWNERS, LANDLORDS &amp; MANAGERS
-          </p>
-          <h2>
-            Built for complete<br />
-            <span>property operations.</span>
-          </h2>
+          <div>
+            <p className="eyebrow eyebrow--dark">
+              <span />
+              PROPERTY MANAGEMENT PLATFORM
+            </p>
+            <h2>
+              Everything you need to organize <span>your properties.</span>
+            </h2>
+          </div>
           <p>
-            Register buildings, add apartments and shops, track tenants and rent payments, and
-            assign property managers with strict access control.
+            Keep your building records structured, tenant details accessible, and rental operations
+            effortless to track.
           </p>
         </div>
 
-        <div className="feature-grid">
-          {managementFeatures.map(([Icon, title, text], i) => (
+        <div className="feature-grid feature-grid--three">
+          {platformFeatures.map(({ icon: Icon, title, description }) => (
             <article className="feature-card" key={title}>
               <div className="feature-card__top">
                 <span className="feature-icon">
-                  <Icon size={21} />
+                  <Icon size={20} />
                 </span>
-                <span>0{i + 1}</span>
               </div>
               <h3>{title}</h3>
-              <p>{text}</p>
+              <p>{description}</p>
+            </article>
+          ))}
+        </div>
+
+        <div className="workspace-breakdown">
+          <div className="workspace-breakdown__head">
+            <div>
+              <h3>A connected workspace for everyday property management.</h3>
+              <p>
+                ESTAVO links your properties, rental units, tenants, and financial records together—
+                eliminating duplicate entry and giving owners and managers instant operational clarity.
+              </p>
+            </div>
+            <Link href="/signup" className="inline-cta">
+              Start Organizing Your Properties <ArrowRight size={16} />
+            </Link>
+          </div>
+          <div className="workspace-modules">
+            {workspaceModules.map((mod) => (
+              <div className="workspace-module" key={mod.title}>
+                <h4>{mod.title}</h4>
+                <p>{mod.description}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Section 04 — Property Portfolio */}
+      <section className="portfolio-section">
+        <div className="portfolio-card">
+          <div className="portfolio-card__copy">
+            <p className="eyebrow eyebrow--dark">
+              <span />
+              YOUR PROPERTY PORTFOLIO
+            </p>
+            <h2>A clearer, structured view of every asset.</h2>
+            <p>
+              Whether you own a single rental flat or oversee multiple residential and commercial
+              buildings, ESTAVO scales cleanly with your portfolio.
+            </p>
+            <Link href="/signup" className="inline-cta">
+              Get Started <ArrowRight size={16} />
+            </Link>
+          </div>
+
+          <ul className="portfolio-points">
+            {portfolioPoints.map((point) => (
+              <li key={point}>
+                <span className="focus-list__icon" aria-hidden="true">
+                  <Check size={15} />
+                </span>
+                <span>{point}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
+      {/* Section 05 — Marketplace (Supporting) & Section 06 — Property Categories */}
+      <section className="discovery-section">
+        <div className="discovery-banner">
+          <div>
+            <p className="eyebrow eyebrow--dark">
+              <span />
+              ESTAVO PROPERTY MARKETPLACE
+            </p>
+            <h2>Discover properties with a more organized experience.</h2>
+            <p>
+              Explore residential and commercial properties available for sale or rent on the
+              ESTAVO marketplace. Review structured property details, compare categories, and
+              connect directly with property owners or real estate professionals.
+            </p>
+          </div>
+          <Link href="/properties" className="inline-cta inline-cta--ghost">
+            Explore Properties <ArrowRight size={16} />
+          </Link>
+        </div>
+
+        <div className="categories-block">
+          <div className="categories-block__head">
+            <h3>Explore properties across key categories.</h3>
+            <p>
+              Find residential homes, commercial spaces, and multi-unit buildings tailored to your
+              goals.
+            </p>
+          </div>
+          <div className="categories-three">
+            {categories.map(({ icon: Icon, title, description, cta, href }) => (
+              <Link href={href} className="category-tile" key={title}>
+                <span className="feature-icon">
+                  <Icon size={20} />
+                </span>
+                <h4>{title}</h4>
+                <p>{description}</p>
+                <span className="category-tile__link">
+                  {cta} <ArrowRight size={14} />
+                </span>
+              </Link>
+            ))}
+          </div>
+
+          {featuredProperties.length > 0 && (
+            <div className="home-featured">
+              <div className="home-featured__head">
+                <div>
+                  <p className="eyebrow eyebrow--dark">
+                    <span />
+                    LATEST LISTINGS
+                  </p>
+                  <h3>Featured &amp; Recent Properties</h3>
+                </div>
+                <Link href="/properties" className="inline-cta inline-cta--ghost">
+                  View All Properties <ArrowRight size={15} />
+                </Link>
+              </div>
+              <div className="estavo-mp__grid">
+                {featuredProperties.map((item) => (
+                  <Link href={`/properties/${item.id}`} key={item.id} className="estavo-card">
+                    <div className="estavo-card__media">
+                      {item.images?.[0] ? (
+                        <img src={item.images[0]} alt={item.title} className="estavo-card__img" />
+                      ) : (
+                        <div className="estavo-card__placeholder">
+                          <Building2 size={28} />
+                          <span>No Photo</span>
+                        </div>
+                      )}
+                      <span
+                        className={`estavo-card__tag ${
+                          item.purpose === 'Rent' ? 'is-rent' : 'is-sale'
+                        }`}
+                      >
+                        {item.featured ? 'Featured · ' : ''}
+                        {item.purpose === 'Rent' ? 'For Rent' : 'For Sale'}
+                      </span>
+                    </div>
+                    <div className="estavo-card__body">
+                      <span className="estavo-card__type">
+                        {item.category || 'Property'}
+                        {item.propertyType ? ` · ${item.propertyType}` : ''}
+                      </span>
+                      <h3 className="estavo-card__title">{item.title}</h3>
+                      <p className="estavo-card__price">{item.price}</p>
+                      <div className="estavo-card__footer">
+                        <div className="estavo-card__loc">
+                          <MapPin size={14} />
+                          <span>
+                            {item.city}
+                            {item.location ? `, ${item.location}` : ''}
+                          </span>
+                        </div>
+                        <div className="estavo-card__specs">
+                          {item.areaSize && (
+                            <span>
+                              <Maximize2 size={13} /> {item.areaSize} {item.areaUnit || ''}
+                            </span>
+                          )}
+                          {item.bedrooms ? (
+                            <span>
+                              <BedDouble size={13} /> {item.bedrooms} Beds
+                            </span>
+                          ) : null}
+                        </div>
+                      </div>
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div className="home-agents-banner">
+            <div>
+              <p className="eyebrow eyebrow--dark">
+                <span />
+                VERIFIED DIRECTORY
+              </p>
+              <h3>Work with real estate agents &amp; brokers on ESTAVO.</h3>
+              <p>
+                Browse approved agent and broker profiles, review their active listings, and send
+                direct inquiries for buying, selling, or renting.
+              </p>
+            </div>
+            <Link href="/agents" className="inline-cta">
+              <BadgeCheck size={16} /> Browse Agents <ArrowRight size={15} />
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      {/* Section 07 — How ESTAVO Works */}
+      <section className="workflow" id="how-it-works">
+        <div className="workflow__intro">
+          <p className="eyebrow eyebrow--dark">
+            <span />
+            SIMPLE PROPERTY MANAGEMENT
+          </p>
+          <h2>
+            Three simple steps to organize <span>your properties.</span>
+          </h2>
+        </div>
+
+        <div className="workflow-steps">
+          {workflowSteps.map((step) => (
+            <div className="workflow-step" key={step.number}>
+              <b>{step.number}</b>
+              <div>
+                <h3>{step.title}</h3>
+                <p>{step.description}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* Section 08 — Designed for Property Owners */}
+      <section className="features-section">
+        <div className="section-heading">
+          <div>
+            <p className="eyebrow eyebrow--dark">
+              <span />
+              WHO IT&apos;S FOR
+            </p>
+            <h2>
+              Built around the responsibilities <span>of property owners.</span>
+            </h2>
+          </div>
+          <p>
+            ESTAVO supports everyone involved in owning, managing, and marketing residential or
+            commercial real estate.
+          </p>
+        </div>
+
+        <div className="audience-grid">
+          {audiences.map(({ icon: Icon, title, description, primary }) => (
+            <article
+              className={`feature-card ${primary ? 'feature-card--primary' : ''}`}
+              key={title}
+            >
+              <div className="feature-card__top">
+                <span className="feature-icon">
+                  <Icon size={20} />
+                </span>
+              </div>
+              <h3>{title}</h3>
+              <p>{description}</p>
             </article>
           ))}
         </div>
       </section>
 
-      {/* Workflow CTA */}
-      <section className="workflow" id="workflow">
-        <div>
-          <p className="eyebrow eyebrow--dark">
-            <span />
-            SIMPLE ONBOARDING
-          </p>
-          <h2>
-            One account.<br />
-            <span>Every real estate role.</span>
-          </h2>
-          <div className="about-hero-actions">
-            <Link href="/signup" className="inline-cta">
-              Get Started Free <ArrowRight size={16} />
-            </Link>
-            <Link href="/about" className="inline-cta inline-cta--ghost">
-              Learn About ESTAVO
-            </Link>
+      {/* Section 09 — Trust & Product Principles */}
+      <section className="features-section">
+        <div className="section-heading">
+          <div>
+            <p className="eyebrow eyebrow--dark">
+              <span />
+              THE ESTAVO APPROACH
+            </p>
+            <h2>
+              Software built around practical <span>property management.</span>
+            </h2>
           </div>
         </div>
-        <div className="workflow-steps">
-          {[
-            ['01', 'Sign up & complete /app/profile', 'Create your Firebase account and choose your primary role: Buyer, Seller, Owner, Agent, or Manager.'],
-            ['02', 'List properties or register buildings', 'Submit listings for admin approval or register buildings, units, and tenants in your private workspace.'],
-            ['03', 'Connect & manage in real time', 'Receive verified inquiries, manage rent ledgers, and track operations from any device.'],
-          ].map(([number, title, body]) => (
-            <p key={number}>
-              <b>{number}</b>
-              <span>
-                <strong>{title}</strong>
-                <small>{body}</small>
-              </span>
-            </p>
+
+        <div className="audience-grid">
+          {principles.map(({ number, title, description }) => (
+            <article className="feature-card" key={title}>
+              <div className="feature-card__top">
+                <span className="cap-num">{number}</span>
+              </div>
+              <h3>{title}</h3>
+              <p>{description}</p>
+            </article>
           ))}
+        </div>
+      </section>
+
+      {/* Section 10 — About ESTAVO Preview */}
+      <section className="about-preview-section">
+        <div className="about-preview-card">
+          <div>
+            <p className="eyebrow eyebrow--dark">
+              <span />
+              ABOUT ESTAVO
+            </p>
+            <h2>A better way to organize property operations.</h2>
+            <p>
+              ESTAVO is developed by SOFOTONIC with a clear mission: turning fragmented property
+              administration into calm, reliable digital workflows.
+            </p>
+          </div>
+          <Link href="/about" className="inline-cta inline-cta--ghost">
+            Learn About ESTAVO <ArrowRight size={16} />
+          </Link>
+        </div>
+      </section>
+
+      {/* Section 11 — Final CTA */}
+      <section className="final-cta-section">
+        <div className="final-cta-card">
+          <div>
+            <h2>Bring your property operations together.</h2>
+            <p>
+              Start organizing your buildings, rental units, tenant records, and rent tracking
+              through ESTAVO today.
+            </p>
+          </div>
+          <div className="final-cta-card__actions">
+            <Link href="/signup" className="hero-cta">
+              Get Started <ArrowRight size={16} />
+            </Link>
+            <Link href="/contact" className="hero-cta hero-cta--secondary">
+              Contact Us
+            </Link>
+          </div>
         </div>
       </section>
 

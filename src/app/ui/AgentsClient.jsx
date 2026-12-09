@@ -55,11 +55,14 @@ export default function AgentsClient() {
       ) : visible.length === 0 ? (
         <div className="empty-state">
           <BadgeCheck size={28} />
-          <h3>No approved agents match your search</h3>
+          <h3>No professionals available yet.</h3>
           <p>
-            Only admin-verified real estate agents and brokers appear in this public directory.
-            Apply from your workspace to get verified.
+            The professional directory will display available profiles as they become published on
+            ESTAVO.
           </p>
+          <Link href="/properties" className="inline-cta">
+            Explore Properties <ArrowRight size={15} />
+          </Link>
         </div>
       ) : (
         <section className="agents-grid">

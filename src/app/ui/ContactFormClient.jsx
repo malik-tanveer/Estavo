@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
 import { CheckCircle2, LoaderCircle, Send } from 'lucide-react';
 import { db } from '../../lib/firebase';
@@ -8,20 +8,17 @@ import { useCurrentUser } from './AuthProvider';
 
 const SUBJECTS = [
   'General Inquiry',
-  'Property Listing Support',
-  'Buyer / Seller Assistance',
-  'Agent or Broker Application',
-  'Property Management Support',
   'Technical Support',
-  'Feature Request',
+  'Property Marketplace',
+  'Business & Partnerships',
 ];
 
 export default function ContactFormClient() {
   const { user, profile } = useCurrentUser();
+  const prefilled = useRef(false);
   const [form, setForm] = useState({
     name: '',
     email: '',
-    phone: '',
     subject: SUBJECTS[0],
     message: '',
   });
@@ -29,41 +26,64 @@ export default function ContactFormClient() {
   const [error, setError] = useState('');
   const [sent, setSent] = useState(false);
 
+  useEffect(() => {
+    if (prefilled.current) return;
+    const defaultName = profile?.name || user?.displayName || '';
+    const defaultEmail = user?.email || '';
+    if (defaultName || defaultEmail) {
+      prefilled.current = true;
+      setForm((prev) => ({
+        ...prev,
+        name: prev.name || defaultName,
+        email: prev.email || defaultEmail,
+      }));
+    }
+  }, [profile, user]);
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
     setBusy(true);
     try {
       if (!db) {
-        throw new Error('Firebase Firestore is not configured. Please check .env.');
+        throw new Error('Contact submission is currently unavailable. Please email mtanveerdev@gmail.com.');
       }
-      const senderName = (form.name || profile?.name || user?.displayName || '').trim();
-      const senderEmail = (form.email || user?.email || '').trim();
+
+      const senderName = form.name.trim();
+      const senderEmail = form.email.trim();
       const msgText = form.message.trim();
 
       if (senderName.length < 2) {
-        throw new Error('Please enter your full name.');
+        throw new Error('Please enter your full name (at least 2 characters).');
       }
-      if (!senderEmail.includes('@')) {
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(senderEmail)) {
         throw new Error('Please enter a valid email address.');
       }
-      if (msgText.length < 5) {
-        throw new Error('Please enter a message of at least 5 characters.');
+      if (msgText.length < 10) {
+        throw new Error('Please enter a message of at least 10 characters.');
       }
 
       await addDoc(collection(db, 'contactMessages'), {
         name: senderName,
         email: senderEmail,
-        phone: form.phone.trim(),
+        phone: '',
         subject: form.subject,
         message: msgText,
         userUid: user?.uid || null,
         createdAt: serverTimestamp(),
       });
+
       setSent(true);
-      setForm({ name: '', email: '', phone: '', subject: SUBJECTS[0], message: '' });
+      setForm((prev) => ({
+        ...prev,
+        subject: SUBJECTS[0],
+        message: '',
+      }));
     } catch (err) {
-      setError(err.message || 'Could not send your message. Please try again.');
+      setError(
+        err.message ||
+          'We could not submit your message at this time. Please try again or contact us through the available support email.'
+      );
     } finally {
       setBusy(false);
     }
@@ -71,14 +91,20 @@ export default function ContactFormClient() {
 
   if (sent) {
     return (
-      <div className="contact-success">
-        <CheckCircle2 size={28} />
+      <div className="estavo-contact-success">
+        <div className="estavo-contact-success__icon" aria-hidden="true">
+          <CheckCircle2 size={26} />
+        </div>
         <h3>Message received</h3>
         <p>
-          Thank you for contacting ESTAVO. Your inquiry has been saved and our team will respond
-          as soon as possible.
+          Thank you for contacting ESTAVO. Your message has been submitted successfully and we will
+          get back to you soon.
         </p>
-        <button type="button" className="inline-cta" onClick={() => setSent(false)}>
+        <button
+          type="button"
+          onClick={() => setSent(false)}
+          className="estavo-contact-submit"
+        >
           Send another message
         </button>
       </div>
@@ -86,42 +112,42 @@ export default function ContactFormClient() {
   }
 
   return (
-    <form className="contact-form" onSubmit={handleSubmit}>
-      <h3>Send us a message</h3>
-      <p>Fill in the form below and our team will get back to you.</p>
+    <form onSubmit={handleSubmit} noValidate className="estavo-contact-form">
+      <div className="estavo-contact-form__head">
+        <span className="estavo-contact-form__kicker">DIRECT MESSAGE</span>
+        <h3>Send us a message.</h3>
+        <p>
+          Share your question or request and provide enough information for us to understand how we
+          can help.
+        </p>
+      </div>
 
-      <div className="contact-form__grid">
-        <label>
-          Full name *
+      <div className="estavo-form-grid">
+        <label className="estavo-field">
+          <span>Full Name</span>
           <input
+            type="text"
             required
             minLength={2}
-            value={form.name || profile?.name || user?.displayName || ''}
+            value={form.name}
             onChange={(e) => setForm({ ...form, name: e.target.value })}
             placeholder="Your full name"
           />
         </label>
-        <label>
-          Email address *
+
+        <label className="estavo-field">
+          <span>Email Address</span>
           <input
             type="email"
             required
-            value={form.email || user?.email || ''}
+            value={form.email}
             onChange={(e) => setForm({ ...form, email: e.target.value })}
             placeholder="you@example.com"
           />
         </label>
-        <label>
-          Phone number (optional)
-          <input
-            type="tel"
-            value={form.phone}
-            onChange={(e) => setForm({ ...form, phone: e.target.value })}
-            placeholder="+92 300 1234567"
-          />
-        </label>
-        <label>
-          Subject *
+
+        <label className="estavo-field estavo-field--wide">
+          <span>Subject</span>
           <select
             value={form.subject}
             onChange={(e) => setForm({ ...form, subject: e.target.value })}
@@ -133,29 +159,32 @@ export default function ContactFormClient() {
             ))}
           </select>
         </label>
-        <label className="contact-form__wide">
-          Message *
+
+        <label className="estavo-field estavo-field--wide">
+          <span>Message</span>
           <textarea
-            rows={4}
+            rows={5}
             required
-            minLength={5}
+            minLength={10}
             value={form.message}
             onChange={(e) => setForm({ ...form, message: e.target.value })}
-            placeholder="Tell us how we can help..."
+            placeholder="How can we help with your property management needs?"
           />
         </label>
       </div>
 
       {error && (
-        <p className="auth-error" role="alert">
+        <p role="alert" className="estavo-contact-error">
           {error}
         </p>
       )}
 
-      <button className="account-submit" disabled={busy}>
-        {busy ? <LoaderCircle size={17} className="spin-icon" /> : <Send size={16} />}
-        Send Message
-      </button>
+      <div className="estavo-contact-form__actions">
+        <button type="submit" className="estavo-contact-submit" disabled={busy}>
+          {busy ? <LoaderCircle size={17} className="estavo-spin" /> : <Send size={16} />}
+          {busy ? 'Sending...' : 'Send Message'}
+        </button>
+      </div>
     </form>
   );
 }

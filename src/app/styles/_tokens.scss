@@ -1,0 +1,74 @@
+:root {
+  --estavo-bg: #f6fafb;
+  --estavo-surface: #ffffff;
+  --estavo-surface-soft: #eff7f8;
+  --estavo-surface-muted: #e4f1f3;
+  --estavo-hero-bg: linear-gradient(135deg, #e7f4f6 0%, #ffffff 72%);
+  --estavo-text: #0b2e33;
+  --estavo-text-secondary: #487379;
+  --estavo-text-muted: #70949a;
+  --estavo-border: #d7e6e8;
+  --estavo-border-strong: #bfd6d9;
+  --estavo-accent: #0b2e33;
+  --estavo-accent-hover: #1a4b52;
+  --estavo-accent-contrast: #ffffff;
+  --estavo-pill-bg: #e2f2f4;
+  --estavo-pill-text: #0b2e33;
+  --estavo-shadow: 0 18px 48px rgba(11, 46, 51, 0.06);
+  --estavo-shadow-hover: 0 22px 56px rgba(11, 46, 51, 0.11);
+  --estavo-topbar-bg: rgba(246, 250, 251, 0.92);
+  --estavo-input-bg: #f9fcfc;
+  --estavo-input-focus-bg: #ffffff;
+  --estavo-focus-ring: rgba(79, 124, 130, 0.28);
+  --estavo-danger-bg: #fef2f2;
+  --estavo-danger-border: #fca5a5;
+  --estavo-danger-text: #991b1b;
+  --estavo-success-bg: #f0f9fa;
+  --estavo-success-border: #4f7c82;
+}
+
+[data-theme='dark'] {
+  --estavo-bg: #071518;
+  --estavo-surface: #0c2025;
+  --estavo-surface-soft: #112a30;
+  --estavo-surface-muted: #16363d;
+  --estavo-hero-bg: linear-gradient(135deg, #0d252b 0%, #09191d 75%);
+  --estavo-text: #eef7f8;
+  --estavo-text-secondary: #a5c6cb;
+  --estavo-text-muted: #7aa1a7;
+  --estavo-border: rgba(184, 227, 233, 0.14);
+  --estavo-border-strong: rgba(184, 227, 233, 0.26);
+  --estavo-accent: #b8e3e9;
+  --estavo-accent-hover: #d4f1f5;
+  --estavo-accent-contrast: #071518;
+  --estavo-pill-bg: rgba(184, 227, 233, 0.14);
+  --estavo-pill-text: #b8e3e9;
+  --estavo-shadow: 0 22px 56px rgba(0, 0, 0, 0.44);
+  --estavo-shadow-hover: 0 28px 68px rgba(0, 0, 0, 0.56);
+  --estavo-topbar-bg: rgba(7, 21, 24, 0.9);
+  --estavo-input-bg: #09181c;
+  --estavo-input-focus-bg: #0c2025;
+  --estavo-focus-ring: rgba(184, 227, 233, 0.25);
+  --estavo-danger-bg: rgba(153, 27, 27, 0.2);
+  --estavo-danger-border: rgba(248, 113, 113, 0.45);
+  --estavo-danger-text: #fecaca;
+  --estavo-success-bg: rgba(184, 227, 233, 0.1);
+  --estavo-success-border: rgba(184, 227, 233, 0.35);
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  color: var(--estavo-text);
+  background-color: var(--estavo-bg);
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.estavo-main-shell {
+  flex: 1 0 auto;
+}
