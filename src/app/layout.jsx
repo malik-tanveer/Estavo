@@ -8,7 +8,7 @@ export const metadata = {
   description: 'ESTAVO by SOFOTONIC is a property management platform designed to help property owners, landlords, and property managers organize properties, rental units, tenant records, and rental operations.',
   applicationName: 'ESTAVO',
   icons: { icon: '/brand-logo.jpg', apple: '/brand-logo.jpg' },
-  alternates: { canonical: 'https://estavo-2246.web.app/' },
+  alternates: { canonical: 'https://estavo-25741.web.app/' },
   other: { 'theme-color': '#0B2E33', 'color-scheme': 'light dark' },
   openGraph: { type: 'website', siteName: 'ESTAVO', title: 'ESTAVO | Manage Properties. Simplify Living.', description: 'ESTAVO by SOFOTONIC helps property owners and landlords organize buildings, rental units, tenant records, and rental operations in one workspace.', images: ['/brand-logo.jpg'] },
 };

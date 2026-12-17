@@ -4,16 +4,20 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
+  browserLocalPersistence,
+  browserSessionPersistence,
   createUserWithEmailAndPassword,
-  GoogleAuthProvider,
+  sendEmailVerification,
   sendPasswordResetEmail,
+  setPersistence,
   signInWithEmailAndPassword,
-  signInWithPopup,
+  signOut,
   updateProfile,
 } from 'firebase/auth';
 import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { ArrowRight, CheckCircle2, Eye, EyeOff, KeyRound, LoaderCircle } from 'lucide-react';
 import { auth, db } from '../../lib/firebase';
+import { logActivity } from '../../lib/activityLog';
 import { useCurrentUser } from './AuthProvider';
 
 function explainAuthError(error) {
@@ -24,10 +28,9 @@ function explainAuthError(error) {
     'auth/wrong-password': 'Incorrect password. Please try again.',
     'auth/invalid-email': 'Enter a valid email address.',
     'auth/weak-password': 'Choose a password with at least 6 characters.',
-    'auth/popup-closed-by-user': 'Google sign-in was closed before it finished.',
-    'auth/popup-blocked': 'Popup was blocked by your browser. Please allow popups and try again.',
+    'auth/too-many-requests': 'Too many attempts. Please wait a moment and try again.',
     'auth/unauthorized-domain': 'Add this site domain to Firebase Authentication authorized domains.',
-    'auth/operation-not-allowed': 'Enable Email/Password and Google providers in Firebase Authentication.',
+    'auth/operation-not-allowed': 'Enable Email/Password provider in Firebase Authentication.',
     'auth/network-request-failed': 'Network connection failed. Check your internet and try again.',
     'permission-denied':
       'Firestore permission denied. Please deploy firestore.rules to your Firebase project.',
@@ -35,7 +38,7 @@ function explainAuthError(error) {
   return known[error?.code] || error?.message || 'Something went wrong. Please try again.';
 }
 
-async function ensureUserProfile(firebaseUser, name = '') {
+async function ensureUserProfile(firebaseUser, name = '', isNewRegistration = false) {
   if (!db) {
     throw new Error('Firebase Firestore is not configured. Check your .env file.');
   }
@@ -44,39 +47,82 @@ async function ensureUserProfile(firebaseUser, name = '') {
   const snap = await getDoc(userRef);
 
   if (!snap.exists()) {
+    const displayName = name || firebaseUser.displayName || '';
     await setDoc(userRef, {
       uid: firebaseUser.uid,
-      name: name || firebaseUser.displayName || '',
+      name: displayName,
       email: firebaseUser.email || '',
       phone: '',
       photoURL: firebaseUser.photoURL || '',
-      accountType: '',
+      role: 'owner',
+      accountType: 'owner',
+      accountStatus: 'active',
+      societyVerified: false,
+      societyName: '',
+      emailVerified: Boolean(firebaseUser.emailVerified),
       profileComplete: false,
-      verificationStatus: 'unverified',
+      verificationStatus: firebaseUser.emailVerified ? 'verified' : 'unverified',
       approvalStatus: 'pending',
+      notificationPreferences: {
+        rentReminders: true,
+        agreementExpiry: true,
+        maintenanceUpdates: true,
+        accountAlerts: true,
+      },
+      lastLoginAt: serverTimestamp(),
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
+
+    await logActivity({
+      actorUid: firebaseUser.uid,
+      actorName: displayName,
+      actorEmail: firebaseUser.email || '',
+      actorRole: 'owner',
+      action: 'User Registration',
+      targetType: 'users',
+      targetId: firebaseUser.uid,
+      description: `New account registered (${firebaseUser.email || 'no email'})`,
+    });
   } else {
     const current = snap.data();
+    if (current.accountStatus === 'suspended' || current.approvalStatus === 'suspended') {
+      await signOut(auth);
+      throw new Error('Your account has been suspended. Please contact an administrator.');
+    }
+
     const nextName = name || current.name || firebaseUser.displayName || '';
-    if (nextName !== current.name || (firebaseUser.email || '') !== current.email) {
-      await setDoc(
-        userRef,
-        {
-          name: nextName,
-          email: firebaseUser.email || current.email || '',
-          updatedAt: serverTimestamp(),
-        },
-        { merge: true }
-      );
+    await setDoc(
+      userRef,
+      {
+        name: nextName,
+        email: firebaseUser.email || current.email || '',
+        emailVerified: Boolean(firebaseUser.emailVerified),
+        lastLoginAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      },
+      { merge: true }
+    );
+
+    if (!isNewRegistration) {
+      await logActivity({
+        actorUid: firebaseUser.uid,
+        actorName: nextName,
+        actorEmail: firebaseUser.email || current.email || '',
+        actorRole: current.role || 'owner',
+        action: 'User Login',
+        targetType: 'users',
+        targetId: firebaseUser.uid,
+        description: `Signed in to ESTAVO`,
+      });
     }
   }
 
   let isAdmin = false;
   try {
     const token = await firebaseUser.getIdTokenResult();
-    if (token?.claims?.admin === true) isAdmin = true;
+    if (token?.claims?.admin === true || token?.claims?.super_admin === true) isAdmin = true;
+    if (token?.claims?.role === 'admin' || token?.claims?.role === 'super_admin') isAdmin = true;
   } catch {}
   if (!isAdmin) {
     try {
@@ -84,116 +130,108 @@ async function ensureUserProfile(firebaseUser, name = '') {
       if (adminSnap.exists()) isAdmin = true;
     } catch {}
   }
+  if (!isAdmin) {
+    try {
+      const latestSnap = await getDoc(userRef);
+      const latestRole = latestSnap.exists() ? latestSnap.data()?.role : '';
+      if (latestRole === 'admin' || latestRole === 'super_admin') {
+        isAdmin = true;
+      }
+    } catch {}
+  }
 
-  const latestSnap = await getDoc(userRef);
-  const data = latestSnap.exists() ? latestSnap.data() : {};
-  return {
-    isAdmin,
-    profileComplete: Boolean(data.profileComplete),
-  };
-}
-
-function GoogleMark() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
-      <path
-        fill="#4285F4"
-        d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47a5.54 5.54 0 0 1-2.4 3.63v3h3.88c2.27-2.09 3.54-5.17 3.54-8.87Z"
-      />
-      <path
-        fill="#34A853"
-        d="M12 24c3.24 0 5.95-1.07 7.94-2.91l-3.88-3c-1.07.72-2.45 1.15-4.06 1.15-3.12 0-5.77-2.11-6.72-4.96H1.27v3.09A12 12 0 0 0 12 24Z"
-      />
-      <path
-        fill="#FBBC05"
-        d="M5.28 14.28A7.2 7.2 0 0 1 4.9 12c0-.79.14-1.56.38-2.28V6.63H1.27A12 12 0 0 0 0 12c0 1.94.46 3.77 1.27 5.37l4.01-3.09Z"
-      />
-      <path
-        fill="#EA4335"
-        d="M12 4.76c1.76 0 3.34.61 4.58 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.27 6.63l4.01 3.09C6.23 6.87 8.88 4.76 12 4.76Z"
-      />
-    </svg>
-  );
+  return { isAdmin };
 }
 
 export default function AuthForms({ mode }) {
   const signup = mode === 'signup';
+  const forgotOnly = mode === 'forgot-password';
   const router = useRouter();
-  const { user, profile, isAdmin, loading, refreshProfile } = useCurrentUser();
+  const { user, isAdmin, loading, refreshProfile } = useCurrentUser();
 
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [acceptTerms, setAcceptTerms] = useState(false);
+  const [rememberMe, setRememberMe] = useState(true);
   const [showPassword, setShowPassword] = useState(false);
-  const [resetMode, setResetMode] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [resetMode, setResetMode] = useState(forgotOnly);
   const [resetSent, setResetSent] = useState(false);
+  const [infoMessage, setInfoMessage] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    if (loading || !user || busy) return;
-    if (isAdmin) {
-      router.replace('/dashboard');
-    } else if (profile?.profileComplete) {
-      router.replace('/app');
-    } else {
-      router.replace('/app/profile');
-    }
-  }, [user, profile, isAdmin, loading, busy, router]);
+    setResetMode(forgotOnly);
+  }, [forgotOnly]);
 
-  const routeAfterAuth = async (firebaseUser, displayName = '') => {
-    const result = await ensureUserProfile(firebaseUser, displayName);
+  useEffect(() => {
+    if (loading || !user || busy) return;
+    router.replace(isAdmin ? '/admin-dashboard' : '/app');
+  }, [user, isAdmin, loading, busy, router]);
+
+  const routeAfterAuth = async (firebaseUser, displayName = '', isNewRegistration = false) => {
+    const result = await ensureUserProfile(firebaseUser, displayName, isNewRegistration);
     await refreshProfile(firebaseUser);
-    if (result.isAdmin) {
-      router.replace('/dashboard');
-    } else if (!result.profileComplete) {
-      router.replace('/app/profile');
-    } else {
-      router.replace('/app');
-    }
+    router.replace(result.isAdmin ? '/admin-dashboard' : '/app');
     router.refresh();
   };
 
   const submit = async (e) => {
     e.preventDefault();
     setError('');
+    setInfoMessage('');
     setBusy(true);
+
     try {
       if (!auth) {
         throw new Error('Firebase Auth is not configured. Check .env and restart the server.');
       }
+
       if (resetMode) {
-        await sendPasswordResetEmail(auth, email.trim());
+        const cleanEmail = email.trim();
+        if (!cleanEmail) {
+          throw new Error('Please enter your email address.');
+        }
+        await sendPasswordResetEmail(auth, cleanEmail);
         setResetSent(true);
+        setInfoMessage('Password reset email sent! Check your inbox and spam folder.');
       } else if (signup) {
         const trimmedName = name.trim();
-        const result = await createUserWithEmailAndPassword(auth, email.trim(), password);
-        if (trimmedName) {
-          await updateProfile(result.user, { displayName: trimmedName });
+        const cleanEmail = email.trim();
+        if (trimmedName.length < 2) {
+          throw new Error('Please enter your full name.');
         }
-        await routeAfterAuth(result.user, trimmedName);
-      } else {
-        const result = await signInWithEmailAndPassword(auth, email.trim(), password);
-        await routeAfterAuth(result.user);
-      }
-    } catch (err) {
-      setError(explainAuthError(err));
-    } finally {
-      setBusy(false);
-    }
-  };
+        if (password.length < 6) {
+          throw new Error('Password must be at least 6 characters.');
+        }
+        if (password !== confirmPassword) {
+          throw new Error('Passwords do not match.');
+        }
+        if (!acceptTerms) {
+          throw new Error('Please accept the Terms & Conditions to create an account.');
+        }
 
-  const google = async () => {
-    setError('');
-    setBusy(true);
-    try {
-      if (!auth) {
-        throw new Error('Firebase Auth is not configured. Check .env and restart the server.');
+        await setPersistence(auth, browserLocalPersistence);
+        const result = await createUserWithEmailAndPassword(auth, cleanEmail, password);
+        await updateProfile(result.user, { displayName: trimmedName });
+
+        try {
+          await sendEmailVerification(result.user);
+        } catch {}
+
+        await routeAfterAuth(result.user, trimmedName, true);
+      } else {
+        const cleanEmail = email.trim();
+        await setPersistence(
+          auth,
+          rememberMe ? browserLocalPersistence : browserSessionPersistence
+        );
+        const result = await signInWithEmailAndPassword(auth, cleanEmail, password);
+        await routeAfterAuth(result.user, '', false);
       }
-      const provider = new GoogleAuthProvider();
-      provider.setCustomParameters({ prompt: 'select_account' });
-      const result = await signInWithPopup(auth, provider);
-      await routeAfterAuth(result.user);
     } catch (err) {
       setError(explainAuthError(err));
     } finally {
@@ -234,7 +272,7 @@ export default function AuthForms({ mode }) {
 
           {resetSent && (
             <p className="listing-sent">
-              <CheckCircle2 size={15} /> Reset link sent! Check your email inbox.
+              <CheckCircle2 size={15} /> {infoMessage || 'Reset link sent! Check your email inbox.'}
             </p>
           )}
 
@@ -245,17 +283,21 @@ export default function AuthForms({ mode }) {
 
           <p className="auth-switch">
             Remember your password?{' '}
-            <button
-              type="button"
-              className="text-link-btn"
-              onClick={() => {
-                setResetMode(false);
-                setResetSent(false);
-                setError('');
-              }}
-            >
-              Back to Login
-            </button>
+            {forgotOnly ? (
+              <Link href="/login">Back to Login</Link>
+            ) : (
+              <button
+                type="button"
+                className="text-link-btn"
+                onClick={() => {
+                  setResetMode(false);
+                  setResetSent(false);
+                  setError('');
+                }}
+              >
+                Back to Login
+              </button>
+            )}
           </p>
         </form>
       </div>
@@ -272,8 +314,8 @@ export default function AuthForms({ mode }) {
         <h1>{signup ? 'Join ESTAVO' : 'Login to ESTAVO'}</h1>
         <p className="account-form__intro">
           {signup
-            ? 'Register with your name, email, and password. Next, complete your profile to unlock listings, buildings, or agent tools.'
-            : 'Sign in to access your ESTAVO real estate workspace.'}
+            ? 'Create your ESTAVO account with your email and password.'
+            : 'Sign in to access your ESTAVO property management workspace.'}
         </p>
 
         {signup && (
@@ -305,16 +347,9 @@ export default function AuthForms({ mode }) {
           <span className="label-row">
             <span>Password</span>
             {!signup && (
-              <button
-                type="button"
-                className="text-link-btn"
-                onClick={() => {
-                  setResetMode(true);
-                  setError('');
-                }}
-              >
+              <Link href="/forgot-password" className="text-link-btn">
                 Forgot password?
-              </button>
+              </Link>
             )}
           </span>
           <div className="password-field">
@@ -338,6 +373,55 @@ export default function AuthForms({ mode }) {
           </div>
         </label>
 
+        {signup && (
+          <label>
+            Confirm password
+            <div className="password-field">
+              <input
+                type={showConfirmPassword ? 'text' : 'password'}
+                autoComplete="new-password"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                placeholder="Re-enter your password"
+                minLength={6}
+                required
+              />
+              <button
+                type="button"
+                className="password-toggle"
+                onClick={() => setShowConfirmPassword((v) => !v)}
+                aria-label={showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'}
+              >
+                {showConfirmPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+              </button>
+            </div>
+          </label>
+        )}
+
+        {!signup ? (
+          <label className="auth-checkbox-row">
+            <input
+              type="checkbox"
+              checked={rememberMe}
+              onChange={(e) => setRememberMe(e.target.checked)}
+            />
+            <span>Remember me on this device</span>
+          </label>
+        ) : (
+          <label className="auth-checkbox-row">
+            <input
+              type="checkbox"
+              checked={acceptTerms}
+              onChange={(e) => setAcceptTerms(e.target.checked)}
+              required
+            />
+            <span>
+              I accept the <Link href="/terms">Terms &amp; Conditions</Link> and{' '}
+              <Link href="/privacy">Privacy Policy</Link>
+            </span>
+          </label>
+        )}
+
         {error && (
           <p className="auth-error" role="alert">
             {error}
@@ -348,17 +432,6 @@ export default function AuthForms({ mode }) {
           {busy ? <LoaderCircle size={17} className="spin-icon" /> : null}
           {signup ? 'Create account' : 'Login'}
           <ArrowRight size={16} />
-        </button>
-
-        <div className="auth-divider">
-          <span />
-          or continue with
-          <span />
-        </div>
-
-        <button type="button" disabled={busy} onClick={google} className="google-button">
-          <GoogleMark />
-          Continue with Google
         </button>
 
         <p className="auth-switch">

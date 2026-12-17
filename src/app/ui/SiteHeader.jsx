@@ -136,7 +136,7 @@ export default function SiteHeader() {
               Workspace
             </Link>
             {isAdmin && (
-              <Link href="/dashboard" className="topbar-cta estavo-admin-pill">
+              <Link href="/admin-dashboard" className="topbar-cta estavo-admin-pill">
                 <ShieldCheck size={15} />
                 Admin
               </Link>
@@ -242,7 +242,7 @@ export default function SiteHeader() {
                     Workspace
                   </Link>
                   {isAdmin && (
-                    <Link className="drawer-login estavo-d-secondary" href="/dashboard" onClick={closeNow}>
+                    <Link className="drawer-login estavo-d-secondary" href="/admin-dashboard" onClick={closeNow}>
                       <ShieldCheck size={15} />
                       Admin Dashboard
                     </Link>

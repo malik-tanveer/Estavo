@@ -9,14 +9,51 @@ service firebase.storage {
       return isSignedIn() && request.auth.uid == uid;
     }
 
-    function isImageOrPdf() {
+    function isImage() {
       return request.resource.size < 10 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+    }
+
+    function isImageOrPdf() {
+      return request.resource.size < 15 * 1024 * 1024
         && (
           request.resource.contentType.matches('image/.*') ||
           request.resource.contentType == 'application/pdf'
         );
     }
 
+    // New structured folders
+    match /profile-images/{uid}/{allPaths=**} {
+      allow read: if isSignedIn();
+      allow write: if isOwner(uid) && isImage();
+    }
+
+    match /property-images/{uid}/{allPaths=**} {
+      allow read: if true;
+      allow write: if isOwner(uid) && isImage();
+    }
+
+    match /property-documents/{uid}/{allPaths=**} {
+      allow read: if isSignedIn();
+      allow write: if isOwner(uid) && isImageOrPdf();
+    }
+
+    match /rental-agreements/{uid}/{allPaths=**} {
+      allow read: if isSignedIn();
+      allow write: if isOwner(uid) && isImageOrPdf();
+    }
+
+    match /maintenance-images/{uid}/{allPaths=**} {
+      allow read: if isSignedIn();
+      allow write: if isOwner(uid) && isImage();
+    }
+
+    match /payment-receipts/{uid}/{allPaths=**} {
+      allow read: if isSignedIn();
+      allow write: if isOwner(uid) && isImageOrPdf();
+    }
+
+    // Legacy folders preserved
     match /users/{uid}/{allPaths=**} {
       allow read: if true;
       allow write: if isOwner(uid) && isImageOrPdf();

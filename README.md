@@ -2,7 +2,7 @@
 
 > **Real Estate Marketplace & Property Management SaaS**  
 > **Tagline:** Manage Properties. Simplify Living.  
-> **Live URL:** [https://estavo-2246.web.app/](https://estavo-2246.web.app/)  
+> **Live URL:** [https://estavo-25741.web.app/](https://estavo-25741.web.app/)  
 > **Architected by:** Tanveer (`mtanveerdev@gmail.com`) · [Portfolio](https://tanveer-49ddc.web.app/)
 
 ---
