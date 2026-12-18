@@ -12,9 +12,7 @@ import {
   Mail,
   Menu,
   Phone,
-  RefreshCw,
   ShieldCheck,
-  UserRound,
   X,
 } from "lucide-react";
 import { gsap } from "gsap";
@@ -142,15 +140,6 @@ export default function SiteHeader() {
 
       <div className="topbar-actions estavo-actions">
         <ThemeToggle />
-        <button
-          type="button"
-          className="theme-toggle"
-          onClick={() => window.location.reload()}
-          aria-label="Refresh page"
-          title="Refresh"
-        >
-          <RefreshCw size={16} />
-        </button>
         {!loading && user ? (
           <>
             <Link href={portalHref} className="login-link estavo-chip-link">
@@ -274,14 +263,6 @@ export default function SiteHeader() {
 
             <div className="drawer-bottom estavo-drawer-bottom">
               <ThemeToggle showLabel className="theme-toggle--drawer" />
-              <button
-                type="button"
-                className="estavo-d-secondary"
-                onClick={() => window.location.reload()}
-              >
-                <RefreshCw size={15} />
-                Refresh
-              </button>
               {!loading && user ? (
                 <>
                   <Link

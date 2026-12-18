@@ -4812,6 +4812,35 @@ input:focus-visible {
   color: var(--estavo-text);
 }
 
+.estavo-app-topbar__title small {
+  display: block;
+  margin-bottom: 1px;
+  color: var(--estavo-text-muted);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+}
+
+.estavo-sidebar__nav--grouped {
+  gap: 14px;
+  overflow-y: auto;
+}
+
+.estavo-sidebar__nav-group {
+  display: grid;
+  gap: 4px;
+}
+
+.estavo-sidebar__nav-label {
+  margin: 0 8px 3px;
+  color: var(--estavo-text-muted);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
 .estavo-icon-btn {
   position: relative;
   width: 38px;
@@ -5001,6 +5030,93 @@ input:focus-visible {
 .status-pill {
   background: var(--estavo-pill-bg) !important;
   color: var(--estavo-pill-text) !important;
+}
+
+.admin-profile-form {
+  display: grid;
+  gap: 18px;
+  max-width: 980px;
+}
+
+.admin-profile-form__identity,
+.admin-profile-form__section,
+.admin-profile-form__footer {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 18px;
+  border: 1px solid var(--estavo-border);
+  border-radius: 14px;
+  background: var(--estavo-surface-soft);
+}
+
+.admin-profile-form__identity h2 {
+  margin: 2px 0 3px;
+}
+
+.admin-profile-form__identity p,
+.admin-profile-form__section p {
+  margin: 0;
+  color: var(--estavo-text-secondary);
+  font-size: 13px;
+}
+
+.admin-profile-form__identity .status-pill {
+  margin-left: auto;
+}
+
+.admin-profile-form__avatar {
+  width: 58px;
+  height: 58px;
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  border-radius: 16px;
+  background: var(--estavo-accent);
+  color: var(--estavo-accent-contrast);
+  font-size: 20px;
+  font-weight: 850;
+}
+
+.admin-profile-form__section {
+  display: grid;
+  gap: 16px;
+  align-items: start;
+  background: var(--estavo-surface);
+}
+
+.admin-profile-form__section h3 {
+  margin: 0 0 4px;
+  color: var(--estavo-text);
+}
+
+.admin-profile-form__section .profile-grid {
+  width: 100%;
+}
+
+.admin-profile-form__section .profile-grid__full {
+  grid-column: 1 / -1;
+}
+
+.admin-profile-form__footer {
+  justify-content: space-between;
+  background: transparent;
+}
+
+.admin-profile-form__footer small {
+  color: var(--estavo-text-secondary);
+}
+
+@media (max-width: 700px) {
+  .admin-profile-form__identity,
+  .admin-profile-form__footer {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .admin-profile-form__identity .status-pill {
+    margin-left: 74px;
+  }
 }
 
 .profile-back-link,

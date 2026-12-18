@@ -89,7 +89,7 @@ export default function AppShell({
 
   const displayName = profile?.name || user?.displayName || 'ESTAVO Member';
   const photoURL = profile?.photoURL || user?.photoURL || '';
-  const roleLabel = isAdminShell ? 'Admin Console' : ROLE_LABELS[role] || role || 'Member';
+  const roleLabel = isAdminShell ? 'Dashboard Admin' : ROLE_LABELS[role] || role || 'Member';
   const societyTitle = profile?.societyName || (isAdminShell ? 'ESTAVO HQ' : 'Unverified Society');
   const societySub = profile?.societyVerified || isAdminShell
     ? 'PKR (Rs) • Housing Society'
@@ -101,6 +101,21 @@ export default function AppShell({
     .slice(0, 2)
     .toUpperCase();
 
+  const adminNavGroups = [
+    {
+      label: 'At a glance',
+      ids: ['overview'],
+    },
+    {
+      label: 'Platform management',
+      ids: ['societies', 'users', 'role_requests', 'properties', 'agents', 'staff'],
+    },
+    {
+      label: 'System & account',
+      ids: ['buildings', 'logs', 'profile'],
+    },
+  ];
+
   return (
     <div className={`estavo-app-shell ${collapsed ? 'is-collapsed' : ''}`}>
       {mobileOpen && (
@@ -111,7 +126,6 @@ export default function AppShell({
         />
       )}
 
-      {/* SmartBizOS-style Collapsible Sidebar */}
       <aside
         className={`estavo-sidebar ${mobileOpen ? 'is-mobile-open' : ''}`}
         aria-label="Workspace navigation"
@@ -155,26 +169,56 @@ export default function AppShell({
           </p>
         )}
 
-        <nav className="estavo-sidebar__nav">
-          {navItems.map(({ id, label, Icon }) => {
-            const isActive = activeTab === id;
-            return (
-              <button
-                key={id}
-                type="button"
-                className={`estavo-sidebar__link ${isActive ? 'is-active' : ''}`}
-                onClick={() => handleNavClick(id)}
-                title={collapsed ? label : undefined}
-              >
-                <Icon size={18} />
-                {!collapsed && <span>{label}</span>}
-                {!collapsed && id === 'notifications' && unreadCount > 0 && (
-                  <span className="estavo-sidebar__badge">{unreadCount}</span>
-                )}
-              </button>
-            );
-          })}
-        </nav>
+        {isAdminShell ? (
+          <nav className="estavo-sidebar__nav estavo-sidebar__nav--grouped" aria-label="Admin navigation">
+            {adminNavGroups.map((group) => {
+              const items = navItems.filter(({ id }) => group.ids.includes(id));
+              if (!items.length) return null;
+              return (
+                <div className="estavo-sidebar__nav-group" key={group.label}>
+                  {!collapsed && <p className="estavo-sidebar__nav-label">{group.label}</p>}
+                  {items.map(({ id, label, Icon }) => {
+                    const isActive = activeTab === id;
+                    return (
+                      <button
+                        key={id}
+                        type="button"
+                        className={`estavo-sidebar__link ${isActive ? 'is-active' : ''}`}
+                        onClick={() => handleNavClick(id)}
+                        title={collapsed ? label : undefined}
+                        aria-current={isActive ? 'page' : undefined}
+                      >
+                        <Icon size={18} />
+                        {!collapsed && <span>{label}</span>}
+                      </button>
+                    );
+                  })}
+                </div>
+              );
+            })}
+          </nav>
+        ) : (
+          <nav className="estavo-sidebar__nav">
+            {navItems.map(({ id, label, Icon }) => {
+              const isActive = activeTab === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  className={`estavo-sidebar__link ${isActive ? 'is-active' : ''}`}
+                  onClick={() => handleNavClick(id)}
+                  title={collapsed ? label : undefined}
+                >
+                  <Icon size={18} />
+                  {!collapsed && <span>{label}</span>}
+                  {!collapsed && id === 'notifications' && unreadCount > 0 && (
+                    <span className="estavo-sidebar__badge">{unreadCount}</span>
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+        )}
 
         <div className="estavo-sidebar__section">
           {!isAdminShell ? (
@@ -237,15 +281,6 @@ export default function AppShell({
                   {!collapsed && <span>Platform Admin</span>}
                 </Link>
               )}
-              <Link
-                href="/"
-                className="estavo-sidebar__link"
-                onClick={() => setMobileOpen(false)}
-                title={collapsed ? 'Public Site' : undefined}
-              >
-                <Globe size={18} />
-                {!collapsed && <span>Public Site</span>}
-              </Link>
             </>
           ) : (
             <Link
@@ -283,7 +318,14 @@ export default function AppShell({
               {collapsed ? <PanelLeftOpen size={19} /> : <PanelLeftClose size={19} />}
             </button>
             <div className="estavo-app-topbar__title">
-              <h1>{title}</h1>
+              {isAdminShell ? (
+                <>
+                  <small>ESTAVO Admin Dashboard</small>
+                  <h1>{title.replace(/^Admin\s*·\s*/, "")}</h1>
+                </>
+              ) : (
+                <h1>{title}</h1>
+              )}
             </div>
           </div>
 
@@ -359,9 +401,6 @@ export default function AppShell({
                     </Link>
                     <Link href="/app/settings" onClick={() => setMenuOpen(false)} role="menuitem">
                       <Settings size={15} /> Settings
-                    </Link>
-                    <Link href="/" onClick={() => setMenuOpen(false)} role="menuitem">
-                      <Globe size={15} /> Public Site
                     </Link>
                     <button type="button" onClick={handleLogout} className="is-danger" role="menuitem">
                       <LogOut size={15} /> Log Out

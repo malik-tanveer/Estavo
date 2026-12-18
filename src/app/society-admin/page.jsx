@@ -34,7 +34,7 @@ import { db } from '../../lib/firebase';
 import { ROLE_LABELS, ROLES } from '../../lib/rbac';
 import { logActivity } from '../../lib/activityLog';
 import AppShell from '../ui/workspace/AppShell';
-import StaffHiringPanel from '../ui/workspace/StaffHiringPanel';
+import StaffHiringPanel from '../admin-dashboard/tabs/Staff';
 import ReportsAnalyticsPanel from '../ui/workspace/ReportsAnalyticsPanel';
 
 const SOCIETY_ADMIN_TABS = [
