@@ -663,6 +663,7 @@ function AdminDashboardContent() {
       activeTab={tab}
       onSelectTab={setTab}
       isAdminShell={true}
+      onRefresh={loadAll}
     >
         <div className="dashboard-welcome" style={{ marginBottom: 22 }}>
           <div>

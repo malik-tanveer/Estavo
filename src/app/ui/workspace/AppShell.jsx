@@ -8,6 +8,7 @@ import {
   Bell,
   Building2,
   ChevronDown,
+  Globe,
   HelpCircle,
   KeyRound,
   LifeBuoy,
@@ -33,6 +34,7 @@ export default function AppShell({
   onSelectTab = null,
   unreadCount = 0,
   isAdminShell = false,
+  onRefresh = null,
   children,
 }) {
   const { user, profile, role, isAdmin } = useCurrentUser();
@@ -41,6 +43,7 @@ export default function AppShell({
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const menuRef = useRef(null);
 
   useEffect(() => {
@@ -57,6 +60,20 @@ export default function AppShell({
     setMenuOpen(false);
     if (auth) await signOut(auth);
     router.replace('/login');
+  };
+
+  const handleRefresh = async () => {
+    if (refreshing) return;
+    setRefreshing(true);
+    try {
+      if (onRefresh) {
+        await onRefresh();
+      } else {
+        window.location.reload();
+      }
+    } finally {
+      setRefreshing(false);
+    }
   };
 
   const handleNavClick = (id) => {
@@ -211,8 +228,8 @@ export default function AppShell({
               )}
               {isAdmin && (
                 <Link
-                  href="/admin"
-                  className="estavo-sidebar__link"
+                  href="/admin-dashboard"
+                  className={`estavo-sidebar__link ${pathname === '/admin-dashboard' ? 'is-active' : ''}`}
                   onClick={() => setMobileOpen(false)}
                   title={collapsed ? 'Platform Admin' : undefined}
                 >
@@ -220,6 +237,15 @@ export default function AppShell({
                   {!collapsed && <span>Platform Admin</span>}
                 </Link>
               )}
+              <Link
+                href="/"
+                className="estavo-sidebar__link"
+                onClick={() => setMobileOpen(false)}
+                title={collapsed ? 'Public Site' : undefined}
+              >
+                <Globe size={18} />
+                {!collapsed && <span>Public Site</span>}
+              </Link>
             </>
           ) : (
             <Link
@@ -263,6 +289,16 @@ export default function AppShell({
 
           <div className="estavo-app-topbar__right">
             <ThemeToggle showLabel />
+            <button
+              type="button"
+              className="estavo-icon-btn"
+              onClick={handleRefresh}
+              disabled={refreshing}
+              aria-label="Refresh page"
+              title="Refresh"
+            >
+              <RefreshCw size={18} className={refreshing ? 'spin-icon' : ''} />
+            </button>
             {!isAdminShell && (
               <button
                 type="button"
@@ -323,6 +359,9 @@ export default function AppShell({
                     </Link>
                     <Link href="/app/settings" onClick={() => setMenuOpen(false)} role="menuitem">
                       <Settings size={15} /> Settings
+                    </Link>
+                    <Link href="/" onClick={() => setMenuOpen(false)} role="menuitem">
+                      <Globe size={15} /> Public Site
                     </Link>
                     <button type="button" onClick={handleLogout} className="is-danger" role="menuitem">
                       <LogOut size={15} /> Log Out

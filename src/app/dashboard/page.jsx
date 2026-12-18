@@ -3,12 +3,21 @@
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { LoaderCircle } from 'lucide-react';
+import { useCurrentUser } from '../ui/AuthProvider';
+import { getPortalRouteForRole } from '../../lib/rbac';
 
-export default function LegacyAdminDashboardRedirect() {
+export default function RolePortalRedirect() {
   const router = useRouter();
+  const { user, profile, role, loading } = useCurrentUser();
+
   useEffect(() => {
-    router.replace('/admin-dashboard');
-  }, [router]);
+    if (loading) return;
+    if (!user) {
+      router.replace('/login');
+      return;
+    }
+    router.replace(getPortalRouteForRole(role, profile));
+  }, [loading, user, role, profile, router]);
 
   return (
     <div className="auth-loading">

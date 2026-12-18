@@ -18,6 +18,7 @@ import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { ArrowRight, CheckCircle2, Eye, EyeOff, KeyRound, LoaderCircle } from 'lucide-react';
 import { auth, db } from '../../lib/firebase';
 import { logActivity } from '../../lib/activityLog';
+import { getPortalRouteForRole } from '../../lib/rbac';
 import { useCurrentUser } from './AuthProvider';
 
 function explainAuthError(error) {
@@ -147,7 +148,7 @@ export default function AuthForms({ mode }) {
   const signup = mode === 'signup';
   const forgotOnly = mode === 'forgot-password';
   const router = useRouter();
-  const { user, isAdmin, loading, refreshProfile } = useCurrentUser();
+  const { user, profile, role, isAdmin, loading, refreshProfile } = useCurrentUser();
 
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -169,13 +170,13 @@ export default function AuthForms({ mode }) {
 
   useEffect(() => {
     if (loading || !user || busy) return;
-    router.replace(isAdmin ? '/admin-dashboard' : '/app');
-  }, [user, isAdmin, loading, busy, router]);
+    router.replace(getPortalRouteForRole(role, profile));
+  }, [user, role, profile, isAdmin, loading, busy, router]);
 
   const routeAfterAuth = async (firebaseUser, displayName = '', isNewRegistration = false) => {
     const result = await ensureUserProfile(firebaseUser, displayName, isNewRegistration);
     await refreshProfile(firebaseUser);
-    router.replace(result.isAdmin ? '/admin-dashboard' : '/app');
+    router.replace(getPortalRouteForRole(result?.role, result?.profile));
     router.refresh();
   };
 

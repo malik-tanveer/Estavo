@@ -130,7 +130,7 @@ input:focus-visible {
 /* Mobile Drawer */
 .drawer-overlay {
   position: fixed;
-  z-index: 100;
+  // z-index: 1;
   inset: 0;
   background: rgba(theme.$ink, 0.58);
   backdrop-filter: blur(3px);
@@ -4534,7 +4534,7 @@ input:focus-visible {
 .estavo-modal-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 90;
+  z-index: auto;
   background: rgba(7, 25, 28, 0.56);
   display: grid;
   place-items: center;
@@ -5278,4 +5278,88 @@ input:focus-visible {
     }
   }
 }
+
+@media (max-width: 600px) {
+  .estavo-app-topbar__right .theme-toggle span,
+  .estavo-topbar-user__text {
+    display: none;
+  }
+
+  .estavo-app-topbar__right .theme-toggle {
+    width: 38px;
+    padding: 0;
+  }
+
+  .estavo-topbar-user {
+    padding: 4px 6px 4px 4px;
+  }
+
+  .estavo-app-topbar__title h1 {
+    font-size: 15px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 165px;
+  }
+}
+
+/* Property Form & Media Previews */
+.estavo-form-section {
+  display: grid;
+  gap: 14px;
+  padding: 16px;
+  border-radius: 14px;
+  border: 1px solid var(--estavo-border);
+  background: var(--estavo-surface-soft);
+}
+
+.estavo-form-section__title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--estavo-text-secondary);
+}
+
+.estavo-thumb-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.estavo-thumb-card {
+  position: relative;
+  width: 84px;
+  height: 68px;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid var(--estavo-border-strong);
+  background: var(--estavo-surface);
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+
+  button {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    width: 20px;
+    height: 20px;
+    border-radius: 999px;
+    border: 0;
+    background: rgba(11, 46, 51, 0.85);
+    color: #ffffff;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    padding: 0;
+  }
+}
+
 

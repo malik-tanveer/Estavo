@@ -27,6 +27,7 @@ import {
   Search,
   Trash2,
   UserPlus,
+  X,
 } from 'lucide-react';
 import { db } from '../../../lib/firebase';
 import { uploadFileToStorage } from '../../../lib/storage';
@@ -100,6 +101,8 @@ export default function PropertyManagementPanel() {
   const [propForm, setPropForm] = useState(EMPTY_PROP);
   const [propImages, setPropImages] = useState([]);
   const [propDocs, setPropDocs] = useState([]);
+  const [availableUsers, setAvailableUsers] = useState([]);
+  const [managerUserSearch, setManagerUserSearch] = useState('');
   const [savingProp, setSavingProp] = useState(false);
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
@@ -161,6 +164,35 @@ export default function PropertyManagementPanel() {
     loadProperties();
   }, [loadProperties]);
 
+  useEffect(() => {
+    if (!db) return;
+    let cancelled = false;
+    (async () => {
+      const [usersSnap, profilesSnap] = await Promise.all([
+        getDocs(collection(db, 'users')).catch(() => null),
+        getDocs(collection(db, 'profiles')).catch(() => null),
+      ]);
+      const byUid = new Map();
+      [usersSnap, profilesSnap].forEach((snap) => {
+        snap?.docs.forEach((d) => {
+          const data = d.data();
+          const uid = data.uid || d.id;
+          if (!byUid.has(uid)) byUid.set(uid, { uid, ...data });
+        });
+      });
+      if (!cancelled) {
+        setAvailableUsers(Array.from(byUid.values()).sort((a, b) =>
+          String(a.name || a.fullName || a.displayName || a.email || '').localeCompare(
+            String(b.name || b.fullName || b.displayName || b.email || '')
+          )
+        ));
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const loadPropertyHierarchy = useCallback(async (propId) => {
     if (!db || !propId) {
       setBuildings([]);
@@ -204,14 +236,20 @@ export default function PropertyManagementPanel() {
     setPropForm({
       name: prop.name || prop.title || '',
       propertyType: prop.propertyType || 'Apartment Building',
+      purpose: prop.purpose || 'Rent',
       address: prop.address || '',
       city: prop.city || '',
       country: prop.country || 'Pakistan',
+      areaSize: prop.areaSize || '',
+      bedrooms: prop.bedrooms ? String(prop.bedrooms) : '',
+      bathrooms: prop.bathrooms ? String(prop.bathrooms) : '',
       description: prop.description || '',
-      totalFloors: prop.totalFloors || '',
-      totalUnits: prop.totalUnits || '',
-      purchasePrice: prop.purchasePrice || '',
-      status: prop.status || 'Active',
+      totalFloors: prop.totalFloors ? String(prop.totalFloors) : '',
+      totalUnits: prop.totalUnits ? String(prop.totalUnits) : '',
+      purchasePrice: prop.purchasePrice ? String(prop.purchasePrice) : '',
+      monthlyRent: prop.monthlyRent ? String(prop.monthlyRent) : '',
+      agentName: prop.agentName || '',
+      status: prop.status || 'Pending Approval',
       managerUidsText: Array.isArray(prop.managerUids) ? prop.managerUids.join(', ') : '',
     });
     setPropImages([]);
@@ -518,136 +556,293 @@ export default function PropertyManagementPanel() {
 
         {/* Add/Edit Property Form */}
         {showPropForm && (
-          <form className="listing-form" onSubmit={saveProperty} style={{ marginTop: 14, marginBottom: 20 }}>
-            <h3>{editingPropId ? 'Edit Property' : 'Register New Property'}</h3>
-            <div className="profile-grid">
-              <label>
-                Property Name *
-                <input
-                  required
-                  value={propForm.name}
-                  onChange={(e) => setPropForm({ ...propForm, name: e.target.value })}
-                  placeholder="e.g. Estavo Residency"
-                />
-              </label>
-              <label>
-                Property Type *
-                <select
-                  value={propForm.propertyType}
-                  onChange={(e) => setPropForm({ ...propForm, propertyType: e.target.value })}
-                >
-                  {PROPERTY_TYPES.map((t) => (
-                    <option key={t} value={t}>{t}</option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                Address *
-                <input
-                  required
-                  value={propForm.address}
-                  onChange={(e) => setPropForm({ ...propForm, address: e.target.value })}
-                  placeholder="Plot / Street / Sector"
-                />
-              </label>
-              <label>
-                City *
-                <input
-                  required
-                  value={propForm.city}
-                  onChange={(e) => setPropForm({ ...propForm, city: e.target.value })}
-                  placeholder="e.g. Lahore"
-                />
-              </label>
-              <label>
-                Country *
-                <input
-                  required
-                  value={propForm.country}
-                  onChange={(e) => setPropForm({ ...propForm, country: e.target.value })}
-                />
-              </label>
-              <label>
-                Total Floors
-                <input
-                  type="number"
-                  min="0"
-                  value={propForm.totalFloors}
-                  onChange={(e) => setPropForm({ ...propForm, totalFloors: e.target.value })}
-                />
-              </label>
-              <label>
-                Total Units
-                <input
-                  type="number"
-                  min="0"
-                  value={propForm.totalUnits}
-                  onChange={(e) => setPropForm({ ...propForm, totalUnits: e.target.value })}
-                />
-              </label>
-              <label>
-                Purchase Price (optional)
-                <input
-                  type="number"
-                  min="0"
-                  value={propForm.purchasePrice}
-                  onChange={(e) => setPropForm({ ...propForm, purchasePrice: e.target.value })}
-                  placeholder="PKR"
-                />
-              </label>
-              <label>
-                Property Status
-                <select
-                  value={propForm.status}
-                  onChange={(e) => setPropForm({ ...propForm, status: e.target.value })}
-                >
-                  {PROPERTY_STATUSES.map((s) => (
-                    <option key={s} value={s}>{s}</option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                Assign Property Manager UID(s) (comma-separated)
-                <input
-                  value={propForm.managerUidsText}
-                  onChange={(e) => setPropForm({ ...propForm, managerUidsText: e.target.value })}
-                  placeholder="Manager Firebase UID"
-                />
-              </label>
+          <form className="listing-form" onSubmit={saveProperty} style={{ marginTop: 14, marginBottom: 20, display: 'grid', gap: 16 }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+              <div>
+                <h3 style={{ margin: 0 }}>{editingPropId ? 'Edit Property' : 'Register New Property'}</h3>
+                <p className="muted-note" style={{ margin: '4px 0 0' }}>
+                  Fill in the property details below. Photo and document uploads are optional and stored directly in Firestore.
+                </p>
+              </div>
+              <button
+                type="button"
+                className="profile-back-link"
+                onClick={() => {
+                  setShowPropForm(false);
+                  setEditingPropId(null);
+                  setPropForm(EMPTY_PROP);
+                  setPropImages([]);
+                  setPropDocs([]);
+                }}
+              >
+                <X size={14} /> Cancel
+              </button>
             </div>
-            <label>
-              Description
-              <textarea
-                rows={3}
-                value={propForm.description}
-                onChange={(e) => setPropForm({ ...propForm, description: e.target.value })}
-                placeholder="Overview of the property, amenities, and access..."
-              />
-            </label>
-            <div className="profile-grid">
-              <label>
-                Upload Property Images
-                <input
-                  type="file"
-                  accept="image/*"
-                  multiple
-                  onChange={(e) => setPropImages(Array.from(e.target.files || []))}
-                />
-              </label>
-              <label>
-                Upload Property Documents (PDF/Images)
-                <input
-                  type="file"
-                  accept="image/*,application/pdf"
-                  multiple
-                  onChange={(e) => setPropDocs(Array.from(e.target.files || []))}
-                />
-              </label>
+
+            <div className="estavo-form-section">
+              <p className="estavo-form-section__title">Basic Information</p>
+              <div className="profile-grid">
+                <label>
+                  Property Name *
+                  <input
+                    required
+                    value={propForm.name}
+                    onChange={(e) => setPropForm({ ...propForm, name: e.target.value })}
+                    placeholder="e.g. Estavo Residency"
+                  />
+                </label>
+                <label>
+                  Property Type *
+                  <select
+                    value={propForm.propertyType}
+                    onChange={(e) => setPropForm({ ...propForm, propertyType: e.target.value })}
+                  >
+                    {PROPERTY_TYPES.map((t) => (
+                      <option key={t} value={t}>{t}</option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Purpose
+                  <select
+                    value={propForm.purpose}
+                    onChange={(e) => setPropForm({ ...propForm, purpose: e.target.value })}
+                  >
+                    <option value="Rent">Rent</option>
+                    <option value="Sale">Sale</option>
+                    <option value="Both">Rent &amp; Sale</option>
+                  </select>
+                </label>
+                {isAdminOrPion(role) && (
+                  <label>
+                    Property Status
+                    <select
+                      value={propForm.status}
+                      onChange={(e) => setPropForm({ ...propForm, status: e.target.value })}
+                    >
+                      {PROPERTY_STATUSES.map((s) => (
+                        <option key={s} value={s}>{s}</option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+              </div>
             </div>
-            <button className="account-submit" disabled={savingProp}>
-              {savingProp ? <LoaderCircle size={16} className="spin-icon" /> : <Home size={16} />}
-              {editingPropId ? 'Save Property Changes' : 'Create Property'}
-            </button>
+
+            <div className="estavo-form-section">
+              <p className="estavo-form-section__title">Location Details</p>
+              <div className="profile-grid">
+                <label>
+                  Address *
+                  <input
+                    required
+                    value={propForm.address}
+                    onChange={(e) => setPropForm({ ...propForm, address: e.target.value })}
+                    placeholder="Plot / Street / Sector"
+                  />
+                </label>
+                <label>
+                  City *
+                  <input
+                    required
+                    value={propForm.city}
+                    onChange={(e) => setPropForm({ ...propForm, city: e.target.value })}
+                    placeholder="e.g. Karachi / Lahore"
+                  />
+                </label>
+                <label>
+                  Country *
+                  <input
+                    required
+                    value={propForm.country}
+                    onChange={(e) => setPropForm({ ...propForm, country: e.target.value })}
+                  />
+                </label>
+                <label>
+                  Area Size (optional)
+                  <input
+                    value={propForm.areaSize}
+                    onChange={(e) => setPropForm({ ...propForm, areaSize: e.target.value })}
+                    placeholder="e.g. 240 Sq Yds / 10 Marla"
+                  />
+                </label>
+              </div>
+            </div>
+
+            <div className="estavo-form-section">
+              <p className="estavo-form-section__title">Capacity, Pricing &amp; Assignment</p>
+              <div className="profile-grid">
+                <label>
+                  Total Floors
+                  <input
+                    type="number"
+                    min="0"
+                    value={propForm.totalFloors}
+                    onChange={(e) => setPropForm({ ...propForm, totalFloors: e.target.value })}
+                    placeholder="e.g. 4"
+                  />
+                </label>
+                <label>
+                  Total Units
+                  <input
+                    type="number"
+                    min="0"
+                    value={propForm.totalUnits}
+                    onChange={(e) => setPropForm({ ...propForm, totalUnits: e.target.value })}
+                    placeholder="e.g. 12"
+                  />
+                </label>
+                <label>
+                  Monthly Rent (PKR, optional)
+                  <input
+                    type="number"
+                    min="0"
+                    value={propForm.monthlyRent}
+                    onChange={(e) => setPropForm({ ...propForm, monthlyRent: e.target.value })}
+                    placeholder="e.g. 65000"
+                  />
+                </label>
+                <label>
+                  Purchase Price (PKR, optional)
+                  <input
+                    type="number"
+                    min="0"
+                    value={propForm.purchasePrice}
+                    onChange={(e) => setPropForm({ ...propForm, purchasePrice: e.target.value })}
+                    placeholder="e.g. 25000000"
+                  />
+                </label>
+                <label>
+                  Bedrooms (optional)
+                  <input
+                    type="number"
+                    min="0"
+                    value={propForm.bedrooms}
+                    onChange={(e) => setPropForm({ ...propForm, bedrooms: e.target.value })}
+                    placeholder="0"
+                  />
+                </label>
+                <label>
+                  Bathrooms (optional)
+                  <input
+                    type="number"
+                    min="0"
+                    value={propForm.bathrooms}
+                    onChange={(e) => setPropForm({ ...propForm, bathrooms: e.target.value })}
+                    placeholder="0"
+                  />
+                </label>
+                <div className="estavo-manager-picker">
+                  <span className="estavo-manager-picker__label">Assign Property Managers (optional)</span>
+                  <input
+                    type="search"
+                    value={managerUserSearch}
+                    onChange={(e) => setManagerUserSearch(e.target.value)}
+                    placeholder="Search all users by name or email"
+                    aria-label="Search users"
+                  />
+                  <div className="estavo-manager-picker__list" role="group" aria-label="Available users">
+                    {availableUsers
+                      .filter((u) => {
+                        const haystack = `${u.name || ''} ${u.fullName || ''} ${u.displayName || ''} ${u.email || ''} ${u.uid || ''}`.toLowerCase();
+                        return haystack.includes(managerUserSearch.trim().toLowerCase());
+                      })
+                      .map((u) => {
+                        const selected = propForm.managerUidsText
+                          .split(',')
+                          .map((id) => id.trim())
+                          .includes(u.uid);
+                        return (
+                          <label key={u.uid} className="estavo-manager-picker__user">
+                            <input
+                              type="checkbox"
+                              checked={selected}
+                              onChange={(e) => {
+                                const ids = propForm.managerUidsText.split(',').map((id) => id.trim()).filter(Boolean);
+                                const next = e.target.checked
+                                  ? Array.from(new Set([...ids, u.uid]))
+                                  : ids.filter((id) => id !== u.uid);
+                                setPropForm({ ...propForm, managerUidsText: next.join(', ') });
+                              }}
+                            />
+                            <span>
+                              <strong>{u.name || u.fullName || u.displayName || u.email || 'Unnamed user'}</strong>
+                              <small>{u.email || u.uid}</small>
+                            </span>
+                          </label>
+                        );
+                      })}
+                    {availableUsers.length === 0 && (
+                      <p className="muted-note">No users found.</p>
+                    )}
+                    {availableUsers.length > 0 && availableUsers.filter((u) => {
+                      const haystack = `${u.name || ''} ${u.fullName || ''} ${u.displayName || ''} ${u.email || ''} ${u.uid || ''}`.toLowerCase();
+                      return haystack.includes(managerUserSearch.trim().toLowerCase());
+                    }).length === 0 && (
+                      <p className="muted-note">No matching users.</p>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="estavo-form-section">
+              <p className="estavo-form-section__title">Description &amp; Optional Media</p>
+              <label>
+                Description
+                <textarea
+                  rows={3}
+                  value={propForm.description}
+                  onChange={(e) => setPropForm({ ...propForm, description: e.target.value })}
+                  placeholder="Overview of the property, amenities, and access..."
+                />
+              </label>
+              <div className="profile-grid">
+                <label>
+                  Property Photos (Optional — saved in Firestore)
+                  <input
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    onChange={(e) => setPropImages(Array.from(e.target.files || []))}
+                  />
+                  {propImages.length > 0 && (
+                    <div className="estavo-thumb-grid">
+                      {propImages.map((file, idx) => (
+                        <div key={`${file.name}-${idx}`} className="estavo-thumb-card">
+                          <img src={URL.createObjectURL(file)} alt={file.name} />
+                          <button
+                            type="button"
+                            aria-label="Remove image"
+                            onClick={() =>
+                              setPropImages((prev) => prev.filter((_, i) => i !== idx))
+                            }
+                          >
+                            <X size={12} />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </label>
+                <label>
+                  Property Documents (Optional — max 450 KB each)
+                  <input
+                    type="file"
+                    accept="image/*,application/pdf"
+                    multiple
+                    onChange={(e) => setPropDocs(Array.from(e.target.files || []))}
+                  />
+                </label>
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
+              <button className="account-submit" disabled={savingProp}>
+                {savingProp ? <LoaderCircle size={16} className="spin-icon" /> : <Home size={16} />}
+                {editingPropId ? 'Save Property Changes' : 'Register Property'}
+              </button>
+            </div>
           </form>
         )}
 
@@ -886,13 +1081,31 @@ export default function PropertyManagementPanel() {
                     </select>
                   </label>
                   <label>
-                    Unit Images
+                    Unit Photos (Optional — saved in Firestore)
                     <input
                       type="file"
                       accept="image/*"
                       multiple
                       onChange={(e) => setUnitImages(Array.from(e.target.files || []))}
                     />
+                    {unitImages.length > 0 && (
+                      <div className="estavo-thumb-grid">
+                        {unitImages.map((file, idx) => (
+                          <div key={`${file.name}-${idx}`} className="estavo-thumb-card">
+                            <img src={URL.createObjectURL(file)} alt={file.name} />
+                            <button
+                              type="button"
+                              aria-label="Remove image"
+                              onClick={() =>
+                                setUnitImages((prev) => prev.filter((_, i) => i !== idx))
+                              }
+                            >
+                              <X size={12} />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </label>
                   <label>
                     Additional Notes

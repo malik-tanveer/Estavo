@@ -74,6 +74,14 @@ export function isAdminOrPion(role) {
   return isSuperAdmin(role) || isSocietyAdmin(role);
 }
 
+export function getPortalRouteForRole(role, profile) {
+  if (isSuperAdmin(role)) return '/admin-dashboard';
+  if (role === ROLES.SOCIETY_ADMIN && profile?.approvalStatus === 'approved') {
+    return '/society-admin';
+  }
+  return '/app';
+}
+
 export function getWorkspaceTabsForRole(role) {
   switch (role) {
     case ROLES.BUYER:

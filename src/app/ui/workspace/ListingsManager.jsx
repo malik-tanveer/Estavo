@@ -356,13 +356,13 @@ export default function ListingsManager() {
             />
           </label>
           <label className="profile-grid__wide">
-            Property Images (uploaded to Firebase Storage)
+            Property Images (Optional — saved in Firestore)
             <span className="profile-upload-btn">
               <ImagePlus size={16} />
               <span>
                 {imageFiles.length > 0
                   ? `${imageFiles.length} image(s) selected`
-                  : 'Select property photos'}
+                  : 'Select property photos (optional)'}
               </span>
               <input
                 type="file"

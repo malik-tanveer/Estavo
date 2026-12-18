@@ -9,22 +9,27 @@ import {
   query,
   where,
 } from 'firebase/firestore';
+import Link from 'next/link';
 import {
   Activity,
+  ArrowRight,
   Bell,
   Building2,
   CheckCircle2,
   CircleDollarSign,
   DoorOpen,
   FileText,
+  Heart,
   Home,
   LoaderCircle,
+  MessageSquare,
+  ShieldCheck,
   TrendingUp,
   Users,
   Wrench,
 } from 'lucide-react';
 import { db } from '../../../lib/firebase';
-import { ROLES } from '../../../lib/rbac';
+import { isSuperAdmin, ROLES } from '../../../lib/rbac';
 import { useCurrentUser } from '../AuthProvider';
 
 function fmtCurrency(val) {
@@ -46,6 +51,8 @@ export default function RoleDashboardOverview({ onNavigateTab }) {
     expenses: [],
     maintenance: [],
     notifications: [],
+    favorites: [],
+    inquiries: [],
   });
 
   useEffect(() => {
@@ -57,7 +64,33 @@ export default function RoleDashboardOverview({ onNavigateTab }) {
     async function load() {
       setLoading(true);
       try {
-        if (role === ROLES.MAINTENANCE_STAFF) {
+        if (role === ROLES.BUYER) {
+          const [fSnap, iSnap, pSnap, nSnap] = await Promise.all([
+            getDocs(query(collection(db, 'favorites'), where('userUid', '==', user.uid))).catch(() => null),
+            getDocs(query(collection(db, 'inquiries'), where('buyerUid', '==', user.uid))).catch(() => null),
+            getDocs(query(collection(db, 'properties'), where('approvalStatus', '==', 'approved'), limit(12))).catch(() => null),
+            getDocs(query(collection(db, 'notifications'), where('recipientUid', '==', user.uid), orderBy('createdAt', 'desc'), limit(8))).catch(() => null),
+          ]);
+          setData((prev) => ({
+            ...prev,
+            favorites: fSnap ? fSnap.docs.map((d) => ({ id: d.id, ...d.data() })) : [],
+            inquiries: iSnap ? iSnap.docs.map((d) => ({ id: d.id, ...d.data() })) : [],
+            properties: pSnap ? pSnap.docs.map((d) => ({ id: d.id, ...d.data() })) : [],
+            notifications: nSnap ? nSnap.docs.map((d) => ({ id: d.id, ...d.data() })) : [],
+          }));
+        } else if (role === ROLES.AGENT) {
+          const [pSnap, iSnap, nSnap] = await Promise.all([
+            getDocs(query(collection(db, 'properties'), where('ownerUid', '==', user.uid))).catch(() => null),
+            getDocs(query(collection(db, 'inquiries'), where('ownerUid', '==', user.uid))).catch(() => null),
+            getDocs(query(collection(db, 'notifications'), where('recipientUid', '==', user.uid), orderBy('createdAt', 'desc'), limit(8))).catch(() => null),
+          ]);
+          setData((prev) => ({
+            ...prev,
+            properties: pSnap ? pSnap.docs.map((d) => ({ id: d.id, ...d.data() })) : [],
+            inquiries: iSnap ? iSnap.docs.map((d) => ({ id: d.id, ...d.data() })) : [],
+            notifications: nSnap ? nSnap.docs.map((d) => ({ id: d.id, ...d.data() })) : [],
+          }));
+        } else if (role === ROLES.MAINTENANCE_STAFF) {
           const [mSnap, nSnap] = await Promise.all([
             getDocs(query(collection(db, 'maintenance_requests'), where('assignedStaffUid', '==', user.uid))).catch(() => null),
             getDocs(query(collection(db, 'notifications'), where('recipientUid', '==', user.uid), orderBy('createdAt', 'desc'), limit(8))).catch(() => null),
@@ -174,6 +207,123 @@ export default function RoleDashboardOverview({ onNavigateTab }) {
       <div className="auth-loading">
         <LoaderCircle className="spin-icon" size={26} />
       </div>
+    );
+  }
+
+  // Buyer Portal Dashboard
+  if (role === ROLES.BUYER) {
+    const unreadNotifs = data.notifications.filter((n) => !n.read).length;
+    return (
+      <section className="admin-overview">
+        <div className="dashboard-cards">
+          <article onClick={() => onNavigateTab?.('marketplace')} style={{ cursor: 'pointer' }}>
+            <small className="dashboard-card__tag"><Heart size={13} /> Saved Favorites</small>
+            <h2 style={{ fontSize: 28, margin: '8px 0 6px' }}>{data.favorites.length}</h2>
+            <p>Properties you bookmarked</p>
+          </article>
+          <article onClick={() => onNavigateTab?.('marketplace')} style={{ cursor: 'pointer' }}>
+            <small className="dashboard-card__tag"><MessageSquare size={13} /> My Inquiries</small>
+            <h2 style={{ fontSize: 28, margin: '8px 0 6px' }}>{data.inquiries.length}</h2>
+            <p>Purchase &amp; viewing inquiries sent</p>
+          </article>
+          <article onClick={() => onNavigateTab?.('marketplace')} style={{ cursor: 'pointer' }}>
+            <small className="dashboard-card__tag"><Home size={13} /> Approved Listings</small>
+            <h2 style={{ fontSize: 28, margin: '8px 0 6px' }}>{data.properties.length}</h2>
+            <p>Verified properties in marketplace</p>
+          </article>
+          <article onClick={() => onNavigateTab?.('notifications')} style={{ cursor: 'pointer' }}>
+            <small className="dashboard-card__tag"><Bell size={13} /> Notifications</small>
+            <h2 style={{ fontSize: 28, margin: '8px 0 6px' }}>{unreadNotifs}</h2>
+            <p>{data.notifications.length} total updates</p>
+          </article>
+        </div>
+
+        <div className="registered-list" style={{ marginTop: 22 }}>
+          <div className="registered-list__head">
+            <h2>Recent Inquiries &amp; Updates</h2>
+            <button type="button" className="topbar-cta" onClick={() => onNavigateTab?.('marketplace')}>
+              Open Marketplace <ArrowRight size={14} />
+            </button>
+          </div>
+          {data.inquiries.length === 0 ? (
+            <p className="muted-note">
+              You haven&apos;t submitted any property inquiries yet. Browse the Marketplace to save favorites or contact owners.
+            </p>
+          ) : (
+            <div className="registered-cards">
+              {data.inquiries.slice(0, 6).map((inq) => (
+                <div key={inq.id} className="registered-item">
+                  <div className="registered-item__top">
+                    <strong>{inq.propertyTitle || 'Property Inquiry'}</strong>
+                    <span className="status-pill">{inq.status || 'Submitted'}</span>
+                  </div>
+                  <p className="registered-item__sub">{inq.message || 'Inquiry sent to seller/agent.'}</p>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
+    );
+  }
+
+  // Property Agent Portal Dashboard
+  if (role === ROLES.AGENT) {
+    const approvedCount = data.properties.filter((p) => p.approvalStatus === 'approved').length;
+    const pendingCount = data.properties.filter((p) => p.approvalStatus !== 'approved').length;
+    const unreadNotifs = data.notifications.filter((n) => !n.read).length;
+
+    return (
+      <section className="admin-overview">
+        <div className="dashboard-cards">
+          <article onClick={() => onNavigateTab?.('properties')} style={{ cursor: 'pointer' }}>
+            <small className="dashboard-card__tag"><Building2 size={13} /> My Listings</small>
+            <h2 style={{ fontSize: 28, margin: '8px 0 6px' }}>{data.properties.length}</h2>
+            <p>{approvedCount} approved · {pendingCount} pending</p>
+          </article>
+          <article onClick={() => onNavigateTab?.('marketplace')} style={{ cursor: 'pointer' }}>
+            <small className="dashboard-card__tag"><MessageSquare size={13} /> Client Inquiries</small>
+            <h2 style={{ fontSize: 28, margin: '8px 0 6px' }}>{data.inquiries.length}</h2>
+            <p>Buyer &amp; rental leads</p>
+          </article>
+          <article onClick={() => onNavigateTab?.('marketplace')} style={{ cursor: 'pointer' }}>
+            <small className="dashboard-card__tag"><CheckCircle2 size={13} /> Live Listings</small>
+            <h2 style={{ fontSize: 28, margin: '8px 0 6px' }}>{approvedCount}</h2>
+            <p>Visible on public marketplace</p>
+          </article>
+          <article onClick={() => onNavigateTab?.('notifications')} style={{ cursor: 'pointer' }}>
+            <small className="dashboard-card__tag"><Bell size={13} /> Notifications</small>
+            <h2 style={{ fontSize: 28, margin: '8px 0 6px' }}>{unreadNotifs}</h2>
+            <p>{data.notifications.length} total alerts</p>
+          </article>
+        </div>
+
+        <div className="registered-list" style={{ marginTop: 22 }}>
+          <div className="registered-list__head">
+            <h2>Recent Property Listings</h2>
+            <button type="button" className="topbar-cta" onClick={() => onNavigateTab?.('properties')}>
+              Manage Properties <ArrowRight size={14} />
+            </button>
+          </div>
+          {data.properties.length === 0 ? (
+            <p className="muted-note">No listings created yet. Add a property or listing to start receiving leads.</p>
+          ) : (
+            <div className="registered-cards">
+              {data.properties.slice(0, 6).map((p) => (
+                <div key={p.id} className="registered-item">
+                  <div className="registered-item__top">
+                    <strong>{p.name || p.title}</strong>
+                    <span className="status-pill">{p.approvalStatus || 'pending'}</span>
+                  </div>
+                  <p className="registered-item__sub">
+                    {p.propertyType || 'Property'} · {p.city || '—'}
+                  </p>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
     );
   }
 
@@ -308,6 +458,27 @@ export default function RoleDashboardOverview({ onNavigateTab }) {
 
   return (
     <section className="admin-overview">
+      {(role === ROLES.SOCIETY_ADMIN || isSuperAdmin(role)) && (
+        <div className="registered-item" style={{ marginBottom: 18, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 14, flexWrap: 'wrap' }}>
+          <div>
+            <strong style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              <ShieldCheck size={16} />{' '}
+              {isSuperAdmin(role) ? 'Platform Admin Console Available' : 'Society Admin Console Available'}
+            </strong>
+            <p className="registered-item__sub" style={{ marginTop: 4 }}>
+              {isSuperAdmin(role)
+                ? 'Manage societies, approvals, users, and platform operations.'
+                : 'Approve society members, roles, agents, staff, and property listings.'}
+            </p>
+          </div>
+          <Link
+            href={isSuperAdmin(role) ? '/admin-dashboard' : '/society-admin'}
+            className="topbar-cta"
+          >
+            Open {isSuperAdmin(role) ? 'Platform Admin' : 'Society Admin'} <ArrowRight size={14} />
+          </Link>
+        </div>
+      )}
       <div className="dashboard-cards">
         <article onClick={() => onNavigateTab?.('properties')} style={{ cursor: 'pointer' }}>
           <small className="dashboard-card__tag"><Home size={13} /> Total Properties</small>

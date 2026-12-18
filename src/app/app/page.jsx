@@ -23,7 +23,7 @@ import {
 } from 'lucide-react';
 import ProtectedPage from '../ui/ProtectedPage';
 import { useCurrentUser } from '../ui/AuthProvider';
-import { getWorkspaceTabsForRole, ROLE_LABELS } from '../../lib/rbac';
+import { getPortalRouteForRole, getWorkspaceTabsForRole, ROLE_LABELS, ROLES } from '../../lib/rbac';
 import { requestSocietyMembership, validateSocietyCode } from '../../lib/society';
 import AppShell from '../ui/workspace/AppShell';
 import RoleDashboardOverview from '../ui/workspace/RoleDashboardOverview';
@@ -252,11 +252,32 @@ function WorkspaceShell() {
         <div className="estavo-hero-banner" style={{ marginBottom: 22 }}>
           <div>
             <span className="estavo-hero-banner__tag">
-              {profile?.societyName || 'Malir'} · {(ROLE_LABELS[role] || role || 'MEMBER').toUpperCase()}
+              {profile?.societyName || 'ESTAVO'} · {(ROLE_LABELS[role] || role || 'MEMBER').toUpperCase()}
             </span>
-            <h1>Your society at a glance</h1>
+            <h1>
+              {role === ROLES.BUYER
+                ? 'Your Buyer Portal'
+                : role === ROLES.TENANT
+                ? 'Your Tenant Portal'
+                : role === ROLES.MAINTENANCE_STAFF
+                ? 'Maintenance Operations Portal'
+                : role === ROLES.AGENT
+                ? 'Property Agent Portal'
+                : role === ROLES.PROPERTY_MANAGER
+                ? 'Property Manager Portal'
+                : 'Your society at a glance'}
+            </h1>
             <p>
-              Welcome{firstName ? `, ${firstName}` : ''} — live snapshot of {profile?.societyName || 'Malir'} operations.
+              Welcome{firstName ? `, ${firstName}` : ''} —{' '}
+              {role === ROLES.BUYER
+                ? 'explore verified properties, track favorites, and manage your purchase inquiries.'
+                : role === ROLES.TENANT
+                ? 'view your lease, rent records, payment history, and maintenance requests.'
+                : role === ROLES.MAINTENANCE_STAFF
+                ? 'review assigned maintenance jobs and update completion progress.'
+                : role === ROLES.AGENT
+                ? 'manage your property listings, client leads, and marketplace presence.'
+                : `live snapshot of ${profile?.societyName || 'your society'} operations.`}
             </p>
           </div>
           <div className="estavo-hero-banner__actions">
@@ -269,6 +290,24 @@ function WorkspaceShell() {
                 <Building2 size={15} /> Manage Properties
               </button>
             )}
+            {allowedIds.includes('finance') && role === ROLES.TENANT && (
+              <button
+                type="button"
+                className="estavo-banner-btn"
+                onClick={() => setTab('finance')}
+              >
+                <CircleDollarSign size={15} /> Rent &amp; Payments
+              </button>
+            )}
+            {allowedIds.includes('marketplace') && (role === ROLES.BUYER || role === ROLES.AGENT) && (
+              <button
+                type="button"
+                className="estavo-banner-btn estavo-banner-btn--primary"
+                onClick={() => setTab('marketplace')}
+              >
+                <Home size={15} /> Marketplace
+              </button>
+            )}
             {allowedIds.includes('maintenance') && (
               <button
                 type="button"
@@ -277,6 +316,14 @@ function WorkspaceShell() {
               >
                 <PlusCircle size={15} /> Maintenance
               </button>
+            )}
+            {(role === ROLES.SOCIETY_ADMIN || isAdmin) && (
+              <Link
+                href={getPortalRouteForRole(role, profile)}
+                className="estavo-banner-btn"
+              >
+                <KeyRound size={15} /> {isAdmin ? 'Admin Console' : 'Society Admin'}
+              </Link>
             )}
           </div>
         </div>
